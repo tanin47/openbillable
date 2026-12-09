@@ -1,0 +1,32 @@
+{
+  "name": "openbillable",
+  "version": "1.0.0",
+  "description": "Free, open-source, offline-first time tracker and invoicing desktop app for consultants. Sync via your own cloud and invoice through Mercury, Stripe, and more.",
+  "keywords": [
+    "time-tracking",
+    "invoicing",
+    "offline-first",
+    "local-first",
+    "desktop-app",
+    "consulting",
+    "freelance",
+    "mercury",
+    "stripe",
+    "open-source"
+  ],
+  "homepage": "https://github.com/tanin47/openbillable#readme",
+  "bugs": {
+    "url": "https://github.com/tanin47/openbillable/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/tanin47/openbillable.git"
+  },
+  "license": "MIT",
+  "author": "tanin47",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  }
+}
