@@ -1,5 +1,5 @@
 import { browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, resetApp, tab, tabNames, taskRow } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, openTask, resetApp, tab, tabNames, taskRow } from '../pageobjects/app.ts'
 
 describe('Tabs', () => {
     beforeEach(resetApp)
@@ -71,5 +71,45 @@ describe('Tabs', () => {
         await expect(tab('Acme Website')).toBeDisplayed()
         expect(await tabNames()).toEqual(['Inbox', 'Acme Website'])
         await expect(tab('Inbox')).toHaveAttribute('data-active', 'true')
+    })
+})
+
+describe('Running timer highlight', () => {
+    beforeEach(resetApp)
+
+    it('highlights the project with the running timer in the sidebar and its tab', async () => {
+        await addProject('Globex API')
+        await addProject('Acme Website')
+        await addTask('Acme task')
+
+        await expect(byTestId('nav-project-Acme Website')).toHaveAttribute('data-running', 'false')
+        await taskRow('Acme task').$('[data-testid="task-start"]').click()
+
+        await expect(byTestId('nav-project-Acme Website')).toHaveAttribute('data-running', 'true')
+        await expect(byTestId('nav-project-Acme Website').$('[data-testid="running-indicator"]')).toBeDisplayed()
+        await expect(tab('Acme Website')).toHaveAttribute('data-running', 'true')
+        await expect(tab('Acme Website').$('[data-testid="running-indicator"]')).toBeExisting()
+
+        await expect(byTestId('nav-project-Globex API')).toHaveAttribute('data-running', 'false')
+        await expect(tab('Globex API')).toHaveAttribute('data-running', 'false')
+        await expect(byTestId('nav-inbox')).toHaveAttribute('data-running', 'false')
+        await expect(tab('Inbox')).toHaveAttribute('data-running', 'false')
+
+        await byTestId('stop-running').click()
+        await expect(byTestId('nav-project-Acme Website')).toHaveAttribute('data-running', 'false')
+        await expect(tab('Acme Website')).toHaveAttribute('data-running', 'false')
+    })
+
+    it('moves the highlight when the running task changes project', async () => {
+        await addProject('Acme Website')
+        await addTask('Moving task')
+        await taskRow('Moving task').$('[data-testid="task-start"]').click()
+        await expect(tab('Acme Website')).toHaveAttribute('data-running', 'true')
+
+        await openTask('Moving task')
+        await byTestId('detail-project').selectByVisibleText('No project')
+        await expect(tab('Acme Website')).toHaveAttribute('data-running', 'false')
+        await expect(byTestId('nav-inbox')).toHaveAttribute('data-running', 'true')
+        await expect(tab('Inbox')).toHaveAttribute('data-running', 'true')
     })
 })

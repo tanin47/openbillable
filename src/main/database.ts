@@ -39,6 +39,10 @@ const migrations = [
   CREATE UNIQUE INDEX time_entries_one_running ON time_entries((ended_at IS NULL))
     WHERE ended_at IS NULL AND deleted_at IS NULL;
   `,
+  `
+  ALTER TABLE tasks ADD COLUMN start_date TEXT;
+  ALTER TABLE tasks ADD COLUMN due_date TEXT;
+  `,
 ]
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {

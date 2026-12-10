@@ -13,6 +13,8 @@ export interface Task {
   title: string
   notes: string
   doneAt: number | null
+  startDate: string | null
+  dueDate: string | null
   createdAt: number
   trackedMs: number
 }
@@ -49,6 +51,8 @@ export interface TaskPatch {
   notes?: string
   projectId?: string | null
   done?: boolean
+  startDate?: string | null
+  dueDate?: string | null
 }
 
 export type AwayReason = 'idle' | 'asleep' | 'locked'

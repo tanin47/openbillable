@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Task } from '../../shared/types'
   import { app } from '../state.svelte'
-  import { formatClock } from '../format'
+  import { formatClock, formatDateRange, formatDueDate, isOverdue } from '../format'
 
   let { task, showProject }: { task: Task; showProject: boolean } = $props()
 
@@ -9,6 +9,10 @@
   const selected = $derived(app.selectedTaskId === task.id)
   const project = $derived(app.project(task.projectId))
   const ms = $derived(app.taskMs(task))
+  const dateText = $derived(
+    task.dueDate ? (task.startDate ? formatDateRange(task.startDate, task.dueDate, app.now) : formatDueDate(task.dueDate, app.now)) : '',
+  )
+  const overdue = $derived(!!task.dueDate && !task.doneAt && isOverdue(task.dueDate, app.now))
 </script>
 
 <div
@@ -30,6 +34,11 @@
     onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
   />
   <span class={['flex-1 min-w-0 truncate', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
+  {#if dateText}
+    <span class={['flex items-center gap-1 text-xs shrink-0 tabular-nums', overdue ? 'text-error' : 'opacity-60']} data-testid="task-date" data-overdue={overdue}>
+      <i class="ph ph-calendar-blank text-sm"></i>{dateText}
+    </span>
+  {/if}
   {#if showProject}
     <span class="badge badge-sm badge-ghost gap-1.5 opacity-70 shrink-0">
       {#if project}

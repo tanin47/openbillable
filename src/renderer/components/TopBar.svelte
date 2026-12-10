@@ -28,21 +28,24 @@
     {#each app.tabs as view, i (view.kind === 'project' ? view.projectId : view.kind)}
       {@const tab = label(view)}
       {@const active = i === app.activeTab}
+      {@const running = app.isRunningIn(view)}
       <div
         class={[
           'group flex items-center gap-1.5 pl-3 pr-1 min-w-24 max-w-52 shrink border-r border-base-content/10 cursor-pointer',
-          active ? 'bg-base-100' : 'opacity-60 hover:opacity-100 hover:bg-base-content/5',
+          active ? 'bg-base-100' : 'text-base-content/60 hover:text-base-content hover:bg-base-content/5',
         ]}
         style="-webkit-app-region: no-drag"
         data-testid="tab"
         data-tab={tab.text}
         data-active={active}
+        data-running={running}
         onclick={() => app.activate(i)}
         onauxclick={(e) => e.button === 1 && app.closeTab(i)}
       >
         {#if tab.icon}<i class="ph {tab.icon} text-base opacity-70"></i>{/if}
         {#if tab.color}<span class="size-2.5 shrink-0" style:background={tab.color}></span>{/if}
         <span class="truncate flex-1">{tab.text}</span>
+        {#if running}<span class="size-1.5 rounded-full bg-success shrink-0" data-testid="running-indicator"></span>{/if}
         <button
           class={['btn btn-ghost btn-xs btn-square rounded-none', !active && 'invisible group-hover:visible']}
           title="Close tab"

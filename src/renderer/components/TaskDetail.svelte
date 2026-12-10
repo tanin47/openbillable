@@ -14,6 +14,7 @@
   let entries = $state<TimeEntry[]>([])
   let adding = $state(false)
   let confirmingDelete = $state(false)
+  let addingStart = $state(false)
 
   const running = $derived(app.running?.taskId === task.id)
 
@@ -76,6 +77,46 @@
       {/each}
     </select>
   </label>
+
+  {#snippet dateField(label: string, testid: string, value: string | null, min: string | null, max: string | null, clearable: boolean, onset: (v: string | null) => void)}
+    <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+      <i class="ph ph-calendar-blank text-base"></i><span data-testid="{testid}-label">{label}</span>
+      <input
+        type="date"
+        class="input input-sm ml-auto min-w-0 flex-1 max-w-40"
+        value={value ?? ''}
+        min={min ?? undefined}
+        max={max ?? undefined}
+        data-testid={testid}
+        onchange={(e) => e.currentTarget.value && onset(e.currentTarget.value)}
+      />
+      <button
+        type="button"
+        class={['btn btn-ghost btn-xs btn-square', !clearable && 'invisible']}
+        title="Clear {label.toLowerCase()}"
+        data-testid="{testid}-clear"
+        onclick={() => onset(null)}
+      >
+        <i class="ph ph-x text-sm"></i>
+      </button>
+    </label>
+  {/snippet}
+
+  {#if task.startDate || addingStart}
+    {@render dateField('Start', 'detail-start-date', task.startDate, null, task.dueDate, true, (v) => {
+      addingStart = false
+      if (v !== null || task.startDate) app.updateTask(task.id, { startDate: v })
+    })}
+  {/if}
+  {@render dateField('Due', 'detail-due-date', task.dueDate, task.startDate, null, !!task.dueDate, (v) => {
+    if (v === null) addingStart = false
+    app.updateTask(task.id, { dueDate: v })
+  })}
+  {#if task.dueDate && !task.startDate && !addingStart}
+    <button class="btn btn-ghost btn-xs self-start opacity-70 -mt-1 ml-5" data-testid="add-start-date" onclick={() => (addingStart = true)}>
+      <i class="ph ph-plus text-sm"></i>Start date
+    </button>
+  {/if}
 
   <textarea
     class="textarea textarea-sm w-full min-h-20"
