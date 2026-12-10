@@ -1,4 +1,4 @@
-import type { Project, ProjectInput, RunningEntry, Task, TaskPatch } from '../shared/types'
+import type { AwayAction, AwayPrompt, Project, ProjectInput, RunningEntry, Task, TaskPatch } from '../shared/types'
 import { api } from './api'
 import { startOfWeek } from './format'
 
@@ -32,8 +32,11 @@ class AppState {
   version = $state(0)
   error = $state<string | null>(null)
   projectDialog = $state<{ project: Project | null } | null>(null)
+  away = $state<AwayPrompt | null>(null)
 
   constructor() {
+    window.openbillable.onAway((prompt) => (this.away = prompt))
+    void api.getAway().then((prompt) => (this.away = prompt))
     setInterval(() => {
       this.now = Date.now()
       if (startOfWeek(this.now) !== this.weekStart) void this.refresh()
@@ -210,6 +213,11 @@ class AppState {
 
   updateEntry(id: string, startedAt: number, endedAt: number | null) {
     return this.mutate(() => api.updateEntry(id, startedAt, endedAt))
+  }
+
+  async resolveAway(action: AwayAction) {
+    this.away = null
+    await this.mutate(() => api.resolveAway(action))
   }
 
   deleteEntry(id: string) {

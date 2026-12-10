@@ -3,7 +3,7 @@ import { $, $$, browser } from '@wdio/globals'
 export const byTestId = (id: string) => $(`[data-testid="${id}"]`)
 
 export async function resetApp() {
-    await browser.electron.execute(() => (globalThis as unknown as { resetDatabase: () => void }).resetDatabase())
+    await browser.electron.execute(() => (globalThis as unknown as { openbillableTest: { reset: () => void } }).openbillableTest.reset())
     await browser.execute(() => localStorage.clear())
     await browser.refresh()
     await byTestId('nav-inbox').waitForDisplayed()

@@ -50,3 +50,15 @@ export interface TaskPatch {
   projectId?: string | null
   done?: boolean
 }
+
+export type AwayReason = 'idle' | 'asleep' | 'locked'
+
+export interface AwayPrompt {
+  entryId: string
+  taskTitle: string
+  since: number
+  until: number
+  reason: AwayReason
+}
+
+export type AwayAction = 'keep' | 'discard' | 'stop'
