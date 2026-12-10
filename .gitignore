@@ -1,0 +1,9 @@
+/node_modules
+/.idea
+/out
+/.webpack
+.DS_Store
+/.wdio
+/test/data
+/.env
+/native/build
