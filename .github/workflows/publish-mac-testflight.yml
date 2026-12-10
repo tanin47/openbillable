@@ -86,13 +86,13 @@ jobs:
         env:
           APPLE_EMAIL: ${{ secrets.APPLE_EMAIL }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-        run: xcrun altool --validate-app -f out/Superintendent.pkg -t macos -u "$APPLE_EMAIL" -p "$APPLE_APP_SPECIFIC_PASSWORD"
+        run: xcrun altool --validate-app -f out/OpenBillable.pkg -t macos -u "$APPLE_EMAIL" -p "$APPLE_APP_SPECIFIC_PASSWORD"
 
       - name: Upload to TestFlight
         env:
           APPLE_EMAIL: ${{ secrets.APPLE_EMAIL }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-        run: xcrun altool --upload-app -f out/Superintendent.pkg -t macos -u "$APPLE_EMAIL" -p "$APPLE_APP_SPECIFIC_PASSWORD"
+        run: xcrun altool --upload-app -f out/OpenBillable.pkg -t macos -u "$APPLE_EMAIL" -p "$APPLE_APP_SPECIFIC_PASSWORD"
 
       - name: Delete the keychain
         if: always()
