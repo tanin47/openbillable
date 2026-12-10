@@ -102,7 +102,7 @@ jobs:
         with:
           report_paths: .wdio/results/**/*.xml
           check_name: Linux test results
-          transformers: '[{"searchValue":"::","replaceValue":"/"},{"searchValue":"\\\\","replaceValue":"/"},{"searchValue":"file://\\./","replaceValue":""}]'
+          transformers: '[{"searchValue":"::","replaceValue":"/"},{"searchValue":"\\x5C","replaceValue":"/"},{"searchValue":"file://\\./","replaceValue":""}]'
           detailed_summary: true
           failed_summary_logs: true
           include_time_in_summary: true
