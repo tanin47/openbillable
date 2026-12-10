@@ -1,0 +1,17 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: sunset --default;
+}
+
+html, body {
+  height: 100%;
+}
+
+@layer base {
+  button:not(:disabled),
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}

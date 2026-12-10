@@ -1,6 +1,77 @@
 <script lang="ts">
   import './assets/phosphor/regular/style.css'
+  import './app.css'
+  import { app } from './state.svelte'
+  import TopBar from './components/TopBar.svelte'
+  import StatusBar from './components/StatusBar.svelte'
+  import Sidebar from './components/Sidebar.svelte'
+  import TaskList from './components/TaskList.svelte'
+  import TaskDetail from './components/TaskDetail.svelte'
+  import ProjectDialog from './components/ProjectDialog.svelte'
+  import Resizer from './components/Resizer.svelte'
+  import { loadFlag, loadWidth, saveFlag } from './panels'
+
+  const SIDEBAR = { min: 160, max: 400, default: 224, key: 'sidebarWidth' }
+  const DETAIL = { min: 260, max: 640, default: 320, key: 'detailWidth' }
+  const MAIN_MIN = 320
+
+  let sidebarWidth = $state(loadWidth(SIDEBAR.key, SIDEBAR.default, SIDEBAR.min, SIDEBAR.max))
+  let detailWidth = $state(loadWidth(DETAIL.key, DETAIL.default, DETAIL.min, DETAIL.max))
+  let windowWidth = $state(window.innerWidth)
+  let sidebarCollapsed = $state(loadFlag('sidebarCollapsed'))
+
+  function setSidebarCollapsed(value: boolean) {
+    sidebarCollapsed = value
+    saveFlag('sidebarCollapsed', value)
+  }
+
+  const detailOpen = $derived(!!app.selectedTask)
+  const sidebarMax = $derived(Math.max(SIDEBAR.min, Math.min(SIDEBAR.max, windowWidth - MAIN_MIN - (detailOpen ? detailWidth : 0))))
+  const detailMax = $derived(Math.max(DETAIL.min, Math.min(DETAIL.max, windowWidth - MAIN_MIN - (sidebarCollapsed ? 0 : sidebarWidth))))
+
+  void app.refresh()
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && app.selectedTaskId && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+      app.select(null)
+    }
+  }
 </script>
 
-<h1>Hello from Electron renderer!</h1>
-<p>👋</p>
+<svelte:window {onkeydown} bind:innerWidth={windowWidth} />
+
+<div class="h-screen flex flex-col bg-base-100 text-base-content text-sm">
+  <div class="flex flex-1 min-h-0">
+    {#if !sidebarCollapsed}
+      <Sidebar width={Math.min(sidebarWidth, sidebarMax)} oncollapse={() => setSidebarCollapsed(true)} />
+      <Resizer bind:width={sidebarWidth} min={SIDEBAR.min} max={sidebarMax} edge="right" defaultWidth={SIDEBAR.default} storageKey={SIDEBAR.key} testid="resize-sidebar" />
+    {/if}
+    <div class="flex-1 min-w-0 flex flex-col">
+      <TopBar {sidebarCollapsed} onexpand={() => setSidebarCollapsed(false)} />
+      <div class="flex flex-1 min-h-0">
+        <main class="flex-1 min-w-0 overflow-y-auto">
+          <TaskList />
+        </main>
+        {#if app.selectedTask}
+          <Resizer bind:width={detailWidth} min={DETAIL.min} max={detailMax} edge="left" defaultWidth={DETAIL.default} storageKey={DETAIL.key} testid="resize-detail" />
+          {#key app.selectedTask.id}
+            <TaskDetail task={app.selectedTask} width={Math.min(detailWidth, detailMax)} />
+          {/key}
+        {/if}
+      </div>
+    </div>
+  </div>
+  <StatusBar />
+  <ProjectDialog />
+  {#if app.error}
+    <div class="toast toast-end">
+      <div class="alert bg-base-300 border-error/40 text-sm" data-testid="error">
+        <i class="ph ph-warning-circle text-base text-error"></i>
+        <span>{app.error}</span>
+        <button class="btn btn-ghost btn-xs btn-square" title="Dismiss" onclick={() => (app.error = null)}>
+          <i class="ph ph-x text-base"></i>
+        </button>
+      </div>
+    </div>
+  {/if}
+</div>

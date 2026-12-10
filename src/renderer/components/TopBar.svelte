@@ -1,0 +1,57 @@
+<script lang="ts">
+  import { app, type View } from '../state.svelte'
+
+  let { sidebarCollapsed, onexpand }: { sidebarCollapsed: boolean; onexpand: () => void } = $props()
+
+  const mac = window.openbillable.platform === 'darwin'
+
+  function label(view: View): { text: string; icon: string | null; color: string | null } {
+    if (view.kind === 'inbox') return { text: 'Inbox', icon: 'ph-tray', color: null }
+    if (view.kind === 'all') return { text: 'All tasks', icon: 'ph-list-checks', color: null }
+    const p = app.project(view.projectId)
+    return { text: p?.name ?? '', icon: null, color: p?.color ?? null }
+  }
+</script>
+
+<header
+  class={['h-11 shrink-0 flex items-stretch bg-base-300 border-b border-base-content/10', sidebarCollapsed && mac && 'pl-20']}
+  style="-webkit-app-region: drag"
+>
+  {#if sidebarCollapsed}
+    <div class="flex items-center px-1 shrink-0 border-r border-base-content/10">
+      <button class="btn btn-ghost btn-sm btn-square rounded-none opacity-60 hover:opacity-100" title="Show sidebar" data-testid="expand-sidebar" style="-webkit-app-region: no-drag" onclick={onexpand}>
+        <i class="ph ph-sidebar-simple text-lg"></i>
+      </button>
+    </div>
+  {/if}
+  <div class="flex items-stretch min-w-0 -mb-px overflow-x-auto [scrollbar-width:none]" data-testid="tabs">
+    {#each app.tabs as view, i (view.kind === 'project' ? view.projectId : view.kind)}
+      {@const tab = label(view)}
+      {@const active = i === app.activeTab}
+      <div
+        class={[
+          'group flex items-center gap-1.5 pl-3 pr-1 min-w-24 max-w-52 shrink border-r border-base-content/10 cursor-pointer',
+          active ? 'bg-base-100' : 'opacity-60 hover:opacity-100 hover:bg-base-content/5',
+        ]}
+        style="-webkit-app-region: no-drag"
+        data-testid="tab"
+        data-tab={tab.text}
+        data-active={active}
+        onclick={() => app.activate(i)}
+        onauxclick={(e) => e.button === 1 && app.closeTab(i)}
+      >
+        {#if tab.icon}<i class="ph {tab.icon} text-base opacity-70"></i>{/if}
+        {#if tab.color}<span class="size-2.5 shrink-0" style:background={tab.color}></span>{/if}
+        <span class="truncate flex-1">{tab.text}</span>
+        <button
+          class={['btn btn-ghost btn-xs btn-square rounded-none', !active && 'invisible group-hover:visible']}
+          title="Close tab"
+          data-testid="tab-close"
+          onclick={(e) => { e.stopPropagation(); app.closeTab(i) }}
+        >
+          <i class="ph ph-x text-sm"></i>
+        </button>
+      </div>
+    {/each}
+  </div>
+</header>
