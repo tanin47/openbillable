@@ -1,0 +1,54 @@
+<script lang="ts">
+  import type { Task } from '../../shared/types'
+  import { app } from '../state.svelte'
+  import { formatClock } from '../format'
+
+  let { task, showProject }: { task: Task; showProject: boolean } = $props()
+
+  const running = $derived(app.running?.taskId === task.id)
+  const selected = $derived(app.selectedTaskId === task.id)
+  const project = $derived(app.project(task.projectId))
+  const ms = $derived(app.taskMs(task))
+</script>
+
+<div
+  class={[
+    'group flex items-center gap-3 px-2 py-1.5 rounded-lg border cursor-pointer',
+    running ? 'bg-success/10 border-success/30' : selected ? 'bg-base-200 border-base-content/10' : 'border-transparent hover:bg-base-200',
+  ]}
+  data-testid="task-row"
+  data-task-title={task.title}
+  data-running={running}
+  onclick={() => app.select(task)}
+>
+  <input
+    type="checkbox"
+    class="checkbox checkbox-sm"
+    checked={!!task.doneAt}
+    data-testid="task-done"
+    onclick={(e) => e.stopPropagation()}
+    onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
+  />
+  <span class={['flex-1 min-w-0 truncate', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
+  {#if showProject}
+    <span class="badge badge-sm badge-ghost gap-1.5 opacity-70 shrink-0">
+      {#if project}
+        <span class="size-2 rounded-sm" style:background={project.color}></span>{project.name}
+      {:else}
+        <i class="ph ph-tray"></i>No project
+      {/if}
+    </span>
+  {/if}
+  <span class={['w-20 text-right tabular-nums text-xs', running ? 'text-success font-semibold' : 'opacity-50']} data-testid="task-duration">
+    {ms || running ? formatClock(ms) : '—'}
+  </span>
+  {#if running}
+    <button class="btn btn-ghost btn-sm btn-square text-error" title="Stop timer" data-testid="task-stop" onclick={(e) => { e.stopPropagation(); app.stopTimer() }}>
+      <i class="ph ph-stop text-base"></i>
+    </button>
+  {:else}
+    <button class="btn btn-ghost btn-sm btn-square opacity-60 group-hover:opacity-100" title="Start timer" data-testid="task-start" onclick={(e) => { e.stopPropagation(); app.startTimer(task.id) }}>
+      <i class="ph ph-play text-base"></i>
+    </button>
+  {/if}
+</div>

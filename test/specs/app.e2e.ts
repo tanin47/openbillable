@@ -1,9 +1,14 @@
 import { browser, expect } from '@wdio/globals'
+import { byTestId, resetApp } from '../pageobjects/app.ts'
 
 describe('App', () => {
-    it('shows the welcome page', async () => {
+    beforeEach(resetApp)
+
+    it('opens on an empty Inbox', async () => {
         await expect(browser).toHaveTitle('OpenBillable')
-        await expect($('h1')).toHaveText('Hello from Electron renderer!')
+        await expect(byTestId('view-title')).toHaveText('Inbox')
+        await expect(byTestId('open-tasks')).toHaveText('No open tasks')
+        await expect(byTestId('no-timer')).toBeDisplayed()
     })
 
     it('reports the app name from the main process', async () => {

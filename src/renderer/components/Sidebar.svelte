@@ -1,0 +1,47 @@
+<script lang="ts">
+  import { app, sameView, type View } from '../state.svelte'
+  import { formatHours } from '../format'
+
+  let { width, oncollapse }: { width: number; oncollapse: () => void } = $props()
+
+  const mac = window.openbillable.platform === 'darwin'
+  const isActive = (view: View) => sameView(app.view, view)
+</script>
+
+{#snippet nav(view: View, label: string, testid: string, icon: string | null, color: string | null, detail: string)}
+  <button
+    class={['flex items-center gap-2 px-2 py-1.5 rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
+    data-testid={testid}
+    onclick={() => app.show(view)}
+  >
+    {#if icon}<i class="ph {icon} text-base opacity-70"></i>{/if}
+    {#if color}<span class="size-2.5 rounded-sm shrink-0" style:background={color}></span>{/if}
+    <span class="truncate flex-1">{label}</span>
+    {#if detail}<span class="text-xs opacity-50 tabular-nums">{detail}</span>{/if}
+  </button>
+{/snippet}
+
+<aside style:width="{width}px" class="shrink-0 bg-base-200 border-r border-base-content/10 flex flex-col" data-testid="sidebar">
+  <div class={['h-11 shrink-0 flex items-center justify-end pr-2', mac ? 'pl-20' : 'pl-2']} style="-webkit-app-region: drag">
+    <button class="btn btn-ghost btn-sm btn-square opacity-60 hover:opacity-100" title="Collapse sidebar" data-testid="collapse-sidebar" style="-webkit-app-region: no-drag" onclick={oncollapse}>
+      <i class="ph ph-sidebar-simple text-lg"></i>
+    </button>
+  </div>
+
+  <div class="flex-1 min-h-0 flex flex-col gap-0.5 p-2 pt-0 overflow-y-auto">
+    {@render nav({ kind: 'inbox' }, 'Inbox', 'nav-inbox', 'ph-tray', null, app.inboxCount ? String(app.inboxCount) : '')}
+    {@render nav({ kind: 'all' }, 'All tasks', 'nav-all', 'ph-list-checks', null, '')}
+
+    <div class="flex items-center justify-between pl-2 pt-4 pb-1 text-xs uppercase tracking-wide opacity-50">
+      Projects
+      <button class="btn btn-ghost btn-xs btn-square" title="New project" data-testid="new-project" onclick={() => (app.projectDialog = { project: null })}>
+        <i class="ph ph-plus text-base"></i>
+      </button>
+    </div>
+    {#each app.projects as project (project.id)}
+      {@render nav({ kind: 'project', projectId: project.id }, project.name, `nav-project-${project.name}`, null, project.color, formatHours(app.projectWeekMs(project)))}
+    {:else}
+      <p class="px-2 text-xs opacity-40">No projects yet</p>
+    {/each}
+  </div>
+</aside>

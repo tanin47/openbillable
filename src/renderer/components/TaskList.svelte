@@ -1,0 +1,75 @@
+<script lang="ts">
+  import { app } from '../state.svelte'
+  import { formatHours, formatRate } from '../format'
+  import TaskRow from './TaskRow.svelte'
+  let title = $state('')
+  let showDone = $state(false)
+
+  const project = $derived(app.viewProject)
+  const heading = $derived(project?.name ?? (app.view?.kind === 'inbox' ? 'Inbox' : 'All tasks'))
+  const meta = $derived.by(() => {
+    if (!project) return app.view?.kind === 'inbox' ? 'Tasks without a project' : ''
+    return [project.client, project.hourlyRateCents != null ? formatRate(project.hourlyRateCents) : ''].filter(Boolean).join(' · ')
+  })
+  const openTasks = $derived(app.viewTasks.filter((t) => !t.doneAt))
+  const doneTasks = $derived(app.viewTasks.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!))
+  const placeholder = $derived(project ? `Add a task to ${project.name}…` : 'Add a task…')
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault()
+    if (!title.trim()) return
+    await app.createTask(title)
+    title = ''
+  }
+</script>
+
+{#if !app.view}
+  <div class="h-full flex flex-col items-center justify-center gap-2 opacity-40" data-testid="no-tabs">
+    <i class="ph ph-cards text-4xl"></i>
+    Open the Inbox or a project from the sidebar
+  </div>
+{:else}
+<div class="px-6 py-5 max-w-4xl">
+  <div class="flex items-center gap-3">
+    {#if project}<span class="size-3 rounded shrink-0" style:background={project.color}></span>{/if}
+    <h1 class="text-xl font-semibold truncate" data-testid="view-title">{heading}</h1>
+    {#if project}
+      <button class="btn btn-ghost btn-xs btn-square opacity-60" title="Edit project" data-testid="edit-project" onclick={() => (app.projectDialog = { project })}>
+        <i class="ph ph-pencil-simple text-base"></i>
+      </button>
+    {/if}
+    {#if meta}<span class="text-xs opacity-50 truncate">{meta}</span>{/if}
+    <div class="ml-auto text-right text-xs opacity-60 shrink-0">
+      This week
+      <div class="text-base font-semibold tabular-nums opacity-100" data-testid="view-week-total">{formatHours(app.viewWeekMs())}</div>
+    </div>
+  </div>
+
+  <form class="mt-4 mb-2 flex items-center gap-2 border border-base-content/10 rounded-lg px-3 focus-within:border-base-content/30" onsubmit={add}>
+    <i class="ph ph-plus text-base opacity-50"></i>
+    <input class="flex-1 bg-transparent py-2 outline-none" {placeholder} bind:value={title} data-testid="new-task" />
+    <kbd class="kbd kbd-sm opacity-50">⏎</kbd>
+  </form>
+
+  <div class="flex flex-col gap-0.5" data-testid="open-tasks">
+    {#each openTasks as task (task.id)}
+      <TaskRow {task} showProject={!project} />
+    {:else}
+      <p class="py-10 text-center opacity-40">No open tasks</p>
+    {/each}
+  </div>
+
+  {#if doneTasks.length}
+    <button class="btn btn-ghost btn-xs mt-4 opacity-60" data-testid="toggle-done" onclick={() => (showDone = !showDone)}>
+      <i class={['ph text-base', showDone ? 'ph-caret-down' : 'ph-caret-right']}></i>Completed · {doneTasks.length}
+    </button>
+    {#if showDone}
+      <div class="flex flex-col gap-0.5" data-testid="done-tasks">
+        {#each doneTasks as task (task.id)}
+          <TaskRow {task} showProject={!project} />
+        {/each}
+      </div>
+    {/if}
+  {/if}
+</div>
+{/if}
