@@ -1,5 +1,5 @@
 import { $, $$, browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, openTask, resetApp, setInput, tab, taskRow, todayAt } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, openDialog, openTask, resetApp, setInput, tab, taskRow, todayAt } from '../pageobjects/app.ts'
 
 async function trackTime(title: string, startHour: number, endHour: number, endMinute = 0) {
     await openTask(title)
@@ -17,8 +17,7 @@ async function newInvoice() {
 }
 
 async function importTasks(...titles: string[]) {
-    await byTestId('add-tasks').click()
-    await byTestId('task-picker').waitForDisplayed()
+    await openDialog('add-tasks', 'task-picker')
     for (const title of titles) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
     await byTestId('picker-add').click()
     await expect(byTestId('task-picker')).not.toBeDisplayed()

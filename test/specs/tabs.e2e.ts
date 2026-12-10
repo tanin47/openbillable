@@ -1,5 +1,5 @@
 import { browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, openTask, resetApp, tab, tabNames, taskRow } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, deleteProjectInDialog, openTask, resetApp, tab, tabNames, taskRow } from '../pageobjects/app.ts'
 
 describe('Tabs', () => {
     beforeEach(resetApp)
@@ -41,8 +41,7 @@ describe('Tabs', () => {
         expect(await tabNames()).toEqual(['Inbox', 'Acme Website'])
         await expect(tab('Acme Website')).toHaveAttribute('data-active', 'true')
 
-        await tab('Inbox').moveTo()
-        await tab('Inbox').$('[data-testid="tab-close"]').click()
+        await tab('Inbox').click({ button: 'middle' })
         expect(await tabNames()).toEqual(['Acme Website'])
         await expect(byTestId('view-title')).toHaveText('Acme Website')
 
@@ -56,9 +55,7 @@ describe('Tabs', () => {
 
     it('closes the tab of a deleted project', async () => {
         await addProject('Initech')
-        await byTestId('edit-project').click()
-        await byTestId('project-delete').click()
-        await byTestId('project-delete-confirm').click()
+        await deleteProjectInDialog()
         await expect(tab('Initech')).not.toBeExisting()
         expect(await tabNames()).toEqual(['Inbox'])
         await expect(byTestId('view-title')).toHaveText('Inbox')
