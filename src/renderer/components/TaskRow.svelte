@@ -39,6 +39,19 @@
       <i class="ph ph-calendar-blank text-sm"></i>{dateText}
     </span>
   {/if}
+  {#if task.invoiceId}
+    <button
+      class="badge badge-sm badge-ghost gap-1 shrink-0 opacity-70 hover:opacity-100"
+      title="Open invoice {task.invoiceNumber}"
+      data-testid="task-invoice"
+      onclick={(e) => {
+        e.stopPropagation()
+        app.show({ kind: 'invoice', invoiceId: task.invoiceId! })
+      }}
+    >
+      <i class="ph ph-receipt"></i>{task.invoiceNumber}
+    </button>
+  {/if}
   {#if showProject}
     <span class="badge badge-sm badge-ghost gap-1.5 opacity-70 shrink-0">
       {#if project}

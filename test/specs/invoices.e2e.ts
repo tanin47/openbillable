@@ -1,0 +1,250 @@
+import { $, $$, browser, expect } from '@wdio/globals'
+import { addProject, addTask, byTestId, openTask, resetApp, setInput, tab, taskRow, todayAt } from '../pageobjects/app.ts'
+
+async function trackTime(title: string, startHour: number, endHour: number, endMinute = 0) {
+    await openTask(title)
+    await byTestId('add-entry').click()
+    await setInput('entry-start', todayAt(startHour, 0))
+    await setInput('entry-end', todayAt(endHour, endMinute))
+    await byTestId('entry-save').click()
+    await expect(byTestId('entry-row')).toBeExisting()
+}
+
+async function newInvoice() {
+    await byTestId('nav-invoices').click()
+    await byTestId('new-invoice').click()
+    await byTestId('invoice-editor').waitForDisplayed()
+}
+
+async function importTasks(...titles: string[]) {
+    await byTestId('add-tasks').click()
+    await byTestId('task-picker').waitForDisplayed()
+    for (const title of titles) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
+    await byTestId('picker-add').click()
+    await expect(byTestId('task-picker')).not.toBeDisplayed()
+}
+
+const items = () => $$('[data-testid="invoice-item"]')
+const item = (index: number, field: string) => $$('[data-testid="invoice-item"]')[index].$(`[data-testid="${field}"]`)
+
+async function setField(element: ReturnType<typeof $>, value: string) {
+    await browser.execute((input, v) => {
+        const el = input as unknown as HTMLInputElement
+        el.value = v
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+    }, await element, value)
+}
+
+describe('Invoices', () => {
+    beforeEach(resetApp)
+
+    it('lists invoices and creates numbered invoices', async () => {
+        await byTestId('nav-invoices').click()
+        await expect(byTestId('view-title')).toHaveText('Invoices')
+        await expect(byTestId('no-invoices')).toBeDisplayed()
+
+        await byTestId('new-invoice').click()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0001')
+        await expect(tab('INV-0001')).toHaveAttribute('data-active', 'true')
+
+        await tab('Invoices').click()
+        await byTestId('new-invoice').click()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0002')
+
+        await tab('Invoices').click()
+        await expect($$('[data-testid="invoice-row"]')).toBeElementsArrayOfSize(2)
+        await expect(byTestId('nav-invoices')).toHaveText(expect.stringContaining('2'))
+    })
+
+    it('imports tasks as line items using tracked hours and the project rate', async () => {
+        await addProject('Acme Website', 'Acme Corp', '150')
+        await addTask('Homepage redesign')
+        await addTask('Checkout bug')
+        await trackTime('Homepage redesign', 9, 10, 30)
+
+        await newInvoice()
+        await importTasks('Homepage redesign', 'Checkout bug')
+
+        await expect(items()).toBeElementsArrayOfSize(2)
+        const today = new Date()
+        const todayText = `${today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${today.getFullYear()}`
+        await expect(item(1, 'item-description')).toHaveValue(`Homepage redesign (${todayText})`)
+        await expect(item(1, 'item-quantity')).toHaveValue('1.5')
+        await expect(item(1, 'item-rate')).toHaveValue('150.00')
+        await expect(item(1, 'item-amount')).toHaveText('$225.00')
+        await expect(item(0, 'item-description')).toHaveValue('Checkout bug')
+        await expect(item(0, 'item-quantity')).toHaveValue('0')
+        await expect(byTestId('invoice-total')).toHaveText('$225.00')
+
+        await byTestId('add-tasks').click()
+        await expect(byTestId('picker-empty')).toBeDisplayed()
+        await browser.keys('Escape')
+    })
+
+    it('shows which invoice a task is on', async () => {
+        await addProject('Acme Website', '', '100')
+        await addTask('Invoiced task')
+        await addTask('Other task')
+        await newInvoice()
+        await importTasks('Invoiced task')
+
+        await tab('Acme Website').click()
+        await expect(taskRow('Invoiced task').$('[data-testid="task-invoice"]')).toHaveText('INV-0001')
+        await expect(taskRow('Other task').$('[data-testid="task-invoice"]')).not.toBeExisting()
+
+        await openTask('Other task')
+        await expect(byTestId('detail-invoice-none')).toHaveText('Not invoiced')
+        await openTask('Invoiced task')
+        await expect(byTestId('detail-invoice')).toHaveText('INV-0001')
+
+        await byTestId('detail-invoice').click()
+        await expect(tab('INV-0001')).toHaveAttribute('data-active', 'true')
+
+        await tab('Acme Website').click()
+        await taskRow('Invoiced task').$('[data-testid="task-invoice"]').click()
+        await expect(byTestId('invoice-editor')).toBeDisplayed()
+
+        await item(0, 'item-task').click()
+        await expect(tab('Acme Website')).toHaveAttribute('data-active', 'true')
+        await expect(byTestId('detail-title')).toHaveValue('Invoiced task')
+    })
+
+    it('edits line items', async () => {
+        await addProject('Acme Website', '', '100')
+        await addTask('Design work')
+        await trackTime('Design work', 9, 11)
+        await newInvoice()
+        await importTasks('Design work')
+        await expect(item(0, 'item-amount')).toHaveText('$200.00')
+
+        await setField(item(0, 'item-description'), 'Homepage design')
+        await setField(item(0, 'item-quantity'), '3.25')
+        await setField(item(0, 'item-rate'), '$1,200.50')
+        await expect(item(0, 'item-amount')).toHaveText('$3,901.63')
+        await expect(item(0, 'item-rate')).toHaveValue('1200.50')
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
+
+        await byTestId('add-item').click()
+        await expect(items()).toBeElementsArrayOfSize(2)
+        await setField(item(1, 'item-description'), 'Discount')
+        await setField(item(1, 'item-rate'), '-101.63')
+        await expect(byTestId('invoice-total')).toHaveText('$3,800.00')
+
+        await browser.refresh()
+        await byTestId('invoice-editor').waitForDisplayed()
+        await expect(item(0, 'item-description')).toHaveValue('Homepage design')
+        await expect(item(0, 'item-quantity')).toHaveValue('3.25')
+        await expect(byTestId('invoice-total')).toHaveText('$3,800.00')
+
+        await $$('[data-testid="invoice-item"]')[1].moveTo()
+        await item(1, 'item-delete').click()
+        await expect(items()).toBeElementsArrayOfSize(1)
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
+    })
+
+    it('reverts invalid line item numbers', async () => {
+        await newInvoice()
+        await byTestId('add-item').click()
+        await setField(item(0, 'item-quantity'), 'abc')
+        await expect(item(0, 'item-quantity')).toHaveValue('1')
+        await setField(item(0, 'item-rate'), 'x')
+        await expect(item(0, 'item-rate')).toHaveValue('0.00')
+    })
+
+    it('edits invoice details', async () => {
+        await newInvoice()
+        await setField(byTestId('invoice-number'), 'ACME-7')
+        await setField(byTestId('invoice-client'), 'Acme Corp')
+        await setField(byTestId('invoice-issue-date'), '2026-11-01')
+        await setField(byTestId('invoice-due-date'), '2026-12-01')
+        await expect(tab('ACME-7')).toBeDisplayed()
+
+        await byTestId('nav-invoices').click()
+        const row = $('[data-testid="invoice-row"][data-invoice="ACME-7"]')
+        await expect(row).toHaveText(expect.stringContaining('Acme Corp'))
+        await expect(row).toHaveText(expect.stringContaining('Nov 1, 2026'))
+        await expect(row).toHaveText(expect.stringContaining('Dec 1, 2026'))
+
+        await byTestId('new-invoice').click()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0008')
+    })
+
+    it('deletes an invoice and frees its tasks', async () => {
+        await addProject('Acme Website', '', '100')
+        await addTask('Billed task')
+        await newInvoice()
+        await importTasks('Billed task')
+
+        await byTestId('invoice-delete').click()
+        await byTestId('invoice-delete-confirm').click()
+        await expect(tab('INV-0001')).not.toBeExisting()
+
+        await byTestId('nav-invoices').click()
+        await expect(byTestId('no-invoices')).toBeDisplayed()
+
+        await byTestId('nav-project-Acme Website').click()
+        await expect(taskRow('Billed task').$('[data-testid="task-invoice"]')).not.toBeExisting()
+
+        await newInvoice()
+        await byTestId('add-tasks').click()
+        await expect($('[data-testid="picker-task"][data-task-title="Billed task"]')).toBeDisplayed()
+    })
+
+    it('keeps the line item when its task is deleted', async () => {
+        await addTask('Deleted later')
+        await newInvoice()
+        await importTasks('Deleted later')
+
+        await byTestId('nav-inbox').click()
+        await openTask('Deleted later')
+        await byTestId('task-delete').click()
+        await byTestId('task-delete-confirm').click()
+
+        await tab('INV-0001').click()
+        await expect(item(0, 'item-description')).toHaveValue('Deleted later')
+        await expect(item(0, 'item-task')).toBeDisabled()
+    })
+
+    it('adds the date range of the tracked time to imported line items', async () => {
+        const descriptions = await browser.electron.execute(() => {
+            type Api = {
+                createTask(title: string, projectId: string | null): string
+                addEntry(taskId: string, startedAt: number, endedAt: number): string
+                startTimer(taskId: string): string
+                createInvoice(issueDate: string, dueDate: string | null): string
+                addTasksToInvoice(invoiceId: string, taskIds: string[]): void
+                getInvoice(id: string): { items: { description: string }[] }
+            }
+            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const at = (y: number, m: number, d: number, h: number) => new Date(y, m - 1, d, h).getTime()
+            const task = (title: string, entries: [number, number][]) => {
+                const id = api.createTask(title, null)
+                for (const [start, end] of entries) api.addEntry(id, start, end)
+                return id
+            }
+            const ids = [
+                task('Same day', [[at(2026, 3, 5, 9), at(2026, 3, 5, 10)], [at(2026, 3, 5, 14), at(2026, 3, 5, 16)]]),
+                task('Same month', [[at(2026, 3, 5, 9), at(2026, 3, 5, 10)], [at(2026, 3, 2, 9), at(2026, 3, 2, 10)]]),
+                task('Across months', [[at(2026, 2, 27, 9), at(2026, 2, 27, 10)], [at(2026, 3, 2, 9), at(2026, 3, 2, 10)]]),
+                task('Across years', [[at(2025, 12, 30, 9), at(2025, 12, 30, 10)], [at(2026, 1, 2, 9), at(2026, 1, 2, 10)]]),
+                task('Past midnight', [[at(2026, 3, 5, 23), at(2026, 3, 6, 1)]]),
+                task('No time', []),
+            ]
+            const running = task('Running only', [])
+            api.startTimer(running)
+            const invoice = api.createInvoice('2026-03-10', null)
+            api.addTasksToInvoice(invoice, [...ids, running])
+            return api.getInvoice(invoice).items.map((i) => i.description)
+        })
+        expect(descriptions).toEqual([
+            'Same day (Mar 5, 2026)',
+            'Same month (Mar 2 – 5, 2026)',
+            'Across months (Feb 27 – Mar 2, 2026)',
+            'Across years (Dec 30, 2025 – Jan 2, 2026)',
+            'Past midnight (Mar 5 – 6, 2026)',
+            'No time',
+            'Running only',
+        ])
+    })
+})
