@@ -68,6 +68,14 @@ class AppState {
     return this.tasks
   }
 
+  isRunningIn(view: View): boolean {
+    const task = this.runningTask
+    if (!task) return false
+    if (view.kind === 'project') return task.projectId === view.projectId
+    if (view.kind === 'inbox') return !task.projectId
+    return false
+  }
+
   get inboxCount(): number {
     return this.tasks.filter((t) => !t.projectId && !t.doneAt).length
   }

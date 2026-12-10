@@ -9,15 +9,18 @@
 </script>
 
 {#snippet nav(view: View, label: string, testid: string, icon: string | null, color: string | null, detail: string)}
+  {@const running = app.isRunningIn(view)}
   <button
     class={['flex items-center gap-2 px-2 py-1.5 rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
     data-testid={testid}
+    data-running={running}
     onclick={() => app.show(view)}
   >
     {#if icon}<i class="ph {icon} text-base opacity-70"></i>{/if}
     {#if color}<span class="size-2.5 rounded-sm shrink-0" style:background={color}></span>{/if}
     <span class="truncate flex-1">{label}</span>
-    {#if detail}<span class="text-xs opacity-50 tabular-nums">{detail}</span>{/if}
+    {#if running}<span class="size-1.5 rounded-full bg-success shrink-0" data-testid="running-indicator"></span>{/if}
+    {#if detail}<span class={['text-xs tabular-nums', running ? 'text-success' : 'opacity-50']}>{detail}</span>{/if}
   </button>
 {/snippet}
 

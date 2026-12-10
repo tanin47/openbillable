@@ -44,3 +44,47 @@ export function startOfWeek(now: number = Date.now()): number {
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
   return start.getTime()
 }
+
+export function toDateInput(ms: number): string {
+  const d = new Date(ms)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function parseDate(value: string): Date {
+  const [y, m, d] = value.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+function dayDiff(value: string, now: number): number {
+  const today = new Date(now)
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.round((parseDate(value).getTime() - start.getTime()) / 86400000)
+}
+
+function formatPlainDate(value: string, now: number): string {
+  const date = parseDate(value)
+  const sameYear = date.getFullYear() === new Date(now).getFullYear()
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric', ...(!sameYear && { year: 'numeric' }) })
+}
+
+export function formatDueDate(value: string, now: number = Date.now()): string {
+  const diff = dayDiff(value, now)
+  if (diff === 0) return 'Today'
+  if (diff === 1) return 'Tomorrow'
+  if (diff === -1) return 'Yesterday'
+  if (diff > 1 && diff < 7) return parseDate(value).toLocaleDateString([], { weekday: 'short' })
+  return formatPlainDate(value, now)
+}
+
+export function formatDateRange(start: string, due: string, now: number = Date.now()): string {
+  const a = parseDate(start)
+  const b = parseDate(due)
+  if (a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()) {
+    return `${formatPlainDate(start, now)} – ${b.getDate()}`
+  }
+  return `${formatPlainDate(start, now)} – ${formatPlainDate(due, now)}`
+}
+
+export function isOverdue(due: string, now: number = Date.now()): boolean {
+  return dayDiff(due, now) < 0
+}

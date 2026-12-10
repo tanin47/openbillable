@@ -42,6 +42,14 @@ export function createApi(db: DatabaseSync) {
     return { ...input, name: requireText(input.name, 'Project name'), client: input.client.trim() }
   }
 
+  const validateDate = (value: string | null, field: string) => {
+    if (value === null) return null
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+    const date = match && new Date(Date.UTC(+match[1], +match[2] - 1, +match[3]))
+    if (!date || date.toISOString().slice(0, 10) !== value) throw new Error(`${field} must be a valid date`)
+    return value
+  }
+
   const validateRange = (startedAt: number, endedAt: number) => {
     if (!Number.isFinite(startedAt) || !Number.isFinite(endedAt)) throw new Error('Invalid time')
     if (endedAt <= startedAt) throw new Error('End must be after start')
@@ -60,7 +68,7 @@ export function createApi(db: DatabaseSync) {
         weekStart,
       )
       const tasks = all<Task>(
-        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.created_at AS createdAt,
+        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.created_at AS createdAt,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
              WHERE e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
@@ -140,6 +148,21 @@ export function createApi(db: DatabaseSync) {
       if (patch.done !== undefined) {
         sets.push('done_at = ?')
         params.push(patch.done ? now : null)
+      }
+      if (patch.startDate !== undefined || patch.dueDate !== undefined) {
+        const current = get<{ startDate: string | null; dueDate: string | null }>(
+          'SELECT start_date AS startDate, due_date AS dueDate FROM tasks WHERE id = ?',
+          id,
+        )!
+        let startDate = patch.startDate !== undefined ? validateDate(patch.startDate, 'Start date') : current.startDate
+        let dueDate = patch.dueDate !== undefined ? validateDate(patch.dueDate, 'Due date') : current.dueDate
+        if (startDate !== null && dueDate === null) {
+          if (patch.dueDate === null) [startDate, dueDate] = [null, startDate]
+          else throw new Error('Set a due date before the start date')
+        }
+        if (startDate !== null && dueDate !== null && startDate > dueDate) throw new Error("Start date can't be after the due date")
+        sets.push('start_date = ?', 'due_date = ?')
+        params.push(startDate, dueDate)
       }
       if (sets.length === 0) return
       transaction(db, () => {

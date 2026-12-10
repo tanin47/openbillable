@@ -43,6 +43,7 @@ export async function setInput(testId: string, value: string) {
     await browser.execute((input, v) => {
         (input as unknown as HTMLInputElement).value = v
         input.dispatchEvent(new Event('input', { bubbles: true }))
+        input.dispatchEvent(new Event('change', { bubbles: true }))
     }, el, value)
 }
 
