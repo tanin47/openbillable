@@ -84,7 +84,7 @@ app.whenReady().then(() => {
         monitor,
         notifications,
         reset: () => {
-          db.exec('DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
+          db.exec('DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
           monitor.reset()
         },

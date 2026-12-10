@@ -15,8 +15,33 @@ export async function addTask(title: string) {
     await taskRow(title).waitForDisplayed()
 }
 
+export async function waitForAnimations() {
+    await browser.waitUntil(
+        () =>
+            browser.execute(() =>
+                [...document.querySelectorAll('dialog[open]')]
+                    .flatMap((d) => d.getAnimations({ subtree: true }))
+                    .every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity),
+            ),
+        { timeout: 5000, timeoutMsg: 'animations did not finish' },
+    )
+}
+
+export async function openDialog(triggerTestId: string, dialogTestId: string) {
+    await byTestId(triggerTestId).click()
+    await byTestId(dialogTestId).waitForDisplayed()
+    await waitForAnimations()
+}
+
+export async function deleteProjectInDialog() {
+    await openDialog('edit-project', 'project-dialog')
+    await byTestId('project-delete').click()
+    await byTestId('project-delete-confirm').waitForDisplayed()
+    await byTestId('project-delete-confirm').click()
+}
+
 export async function addProject(name: string, client = '', rate = '') {
-    await byTestId('new-project').click()
+    await openDialog('new-project', 'project-dialog')
     await byTestId('project-name').setValue(name)
     if (client) await byTestId('project-client').setValue(client)
     if (rate) await byTestId('project-rate').setValue(rate)

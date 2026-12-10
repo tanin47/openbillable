@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, type View } from '../state.svelte'
+  import { app, viewKey, type View } from '../state.svelte'
 
   let { sidebarCollapsed, onexpand }: { sidebarCollapsed: boolean; onexpand: () => void } = $props()
 
@@ -8,6 +8,8 @@
   function label(view: View): { text: string; icon: string | null; color: string | null } {
     if (view.kind === 'inbox') return { text: 'Inbox', icon: 'ph-tray', color: null }
     if (view.kind === 'all') return { text: 'All tasks', icon: 'ph-list-checks', color: null }
+    if (view.kind === 'invoices') return { text: 'Invoices', icon: 'ph-receipt', color: null }
+    if (view.kind === 'invoice') return { text: app.invoice(view.invoiceId)?.number ?? '', icon: 'ph-file-text', color: null }
     const p = app.project(view.projectId)
     return { text: p?.name ?? '', icon: null, color: p?.color ?? null }
   }
@@ -25,7 +27,7 @@
     </div>
   {/if}
   <div class="flex items-stretch min-w-0 -mb-px overflow-x-auto [scrollbar-width:none]" data-testid="tabs">
-    {#each app.tabs as view, i (view.kind === 'project' ? view.projectId : view.kind)}
+    {#each app.tabs as view, i (viewKey(view))}
       {@const tab = label(view)}
       {@const active = i === app.activeTab}
       {@const running = app.isRunningIn(view)}

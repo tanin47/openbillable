@@ -88,3 +88,22 @@ export function formatDateRange(start: string, due: string, now: number = Date.n
 export function isOverdue(due: string, now: number = Date.now()): boolean {
   return dayDiff(due, now) < 0
 }
+
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+export function formatMoney(cents: number): string {
+  return money.format(cents / 100)
+}
+
+export function lineAmountCents(quantity: number, unitPriceCents: number): number {
+  return Math.round(quantity * unitPriceCents)
+}
+
+export function formatQuantity(quantity: number): string {
+  return String(Math.round(quantity * 100) / 100)
+}
+
+export function formatCalendarDate(value: string): string {
+  const [y, m, d] = value.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+}

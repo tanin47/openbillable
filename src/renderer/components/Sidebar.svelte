@@ -34,6 +34,7 @@
   <div class="flex-1 min-h-0 flex flex-col gap-0.5 p-2 pt-0 overflow-y-auto">
     {@render nav({ kind: 'inbox' }, 'Inbox', 'nav-inbox', 'ph-tray', null, app.inboxCount ? String(app.inboxCount) : '')}
     {@render nav({ kind: 'all' }, 'All tasks', 'nav-all', 'ph-list-checks', null, '')}
+    {@render nav({ kind: 'invoices' }, 'Invoices', 'nav-invoices', 'ph-receipt', null, app.invoices.length ? String(app.invoices.length) : '')}
 
     <div class="flex items-center justify-between pl-2 pt-4 pb-1 text-xs uppercase tracking-wide opacity-50">
       Projects

@@ -1,5 +1,5 @@
 import { $$, browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, openTask, resetApp, runningRows, setInput, taskRow, todayAt } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, deleteProjectInDialog, openTask, resetApp, runningRows, setInput, taskRow, todayAt } from '../pageobjects/app.ts'
 
 describe('Tasks and projects', () => {
     beforeEach(resetApp)
@@ -53,9 +53,7 @@ describe('Tasks and projects', () => {
         await addProject('Initech')
         await addTask('Audit report')
 
-        await byTestId('edit-project').click()
-        await byTestId('project-delete').click()
-        await byTestId('project-delete-confirm').click()
+        await deleteProjectInDialog()
 
         await expect(byTestId('view-title')).toHaveText('Inbox')
         await expect(byTestId('nav-project-Initech')).not.toBeExisting()

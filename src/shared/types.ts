@@ -15,6 +15,8 @@ export interface Task {
   doneAt: number | null
   startDate: string | null
   dueDate: string | null
+  invoiceId: string | null
+  invoiceNumber: string | null
   createdAt: number
   trackedMs: number
 }
@@ -32,9 +34,52 @@ export interface RunningEntry {
   startedAt: number
 }
 
+export interface InvoiceSummary {
+  id: string
+  number: string
+  client: string
+  issueDate: string
+  dueDate: string | null
+  totalCents: number
+  itemCount: number
+}
+
+export interface Invoice {
+  id: string
+  number: string
+  client: string
+  issueDate: string
+  dueDate: string | null
+  notes: string
+}
+
+export interface InvoiceItem {
+  id: string
+  invoiceId: string
+  taskId: string | null
+  description: string
+  quantity: number
+  unitPriceCents: number
+}
+
+export interface InvoicePatch {
+  number?: string
+  client?: string
+  issueDate?: string
+  dueDate?: string | null
+  notes?: string
+}
+
+export interface InvoiceItemPatch {
+  description?: string
+  quantity?: number
+  unitPriceCents?: number
+}
+
 export interface AppData {
   projects: Project[]
   tasks: Task[]
+  invoices: InvoiceSummary[]
   running: RunningEntry | null
   weekMs: number
 }

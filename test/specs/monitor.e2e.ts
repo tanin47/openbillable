@@ -1,5 +1,5 @@
 import { browser, expect } from '@wdio/globals'
-import { addTask, byTestId, resetApp, taskRow } from '../pageobjects/app.ts'
+import { addTask, byTestId, resetApp, taskRow, waitForAnimations } from '../pageobjects/app.ts'
 
 const MINUTE = 60 * 1000
 
@@ -65,6 +65,7 @@ describe('Away detection', () => {
         await expect(byTestId('away-task')).toHaveText('Locked task')
         await expect(byTestId('away-dialog')).toHaveText(expect.stringContaining('screen was locked'))
 
+        await waitForAnimations()
         await byTestId('away-discard').click()
         await expect(byTestId('away-dialog')).not.toBeDisplayed()
         await expect(byTestId('running-task')).toHaveText('Locked task')
@@ -79,6 +80,7 @@ describe('Away detection', () => {
         await simulateAway('asleep', 20)
 
         await expect(byTestId('away-dialog')).toHaveText(expect.stringContaining('Mac was asleep'))
+        await waitForAnimations()
         await byTestId('away-stop').click()
         await expect(byTestId('no-timer')).toBeDisplayed()
         expect(await entriesOf('Sleep task')).toEqual([{ minutes: 30, running: false }])
@@ -87,6 +89,7 @@ describe('Away detection', () => {
     it('keeps the time when the user was working', async () => {
         await startTimer('Keep task', 40)
         await simulateAway('locked', 15)
+        await waitForAnimations()
         await byTestId('away-keep').click()
         await expect(byTestId('away-dialog')).not.toBeDisplayed()
         expect(await entriesOf('Keep task')).toEqual([{ minutes: 40, running: true }])

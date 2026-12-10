@@ -1,6 +1,20 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
-import type { AppData, Project, ProjectInput, RunningEntry, Task, TaskPatch, TimeEntry } from '../shared/types'
+import type {
+  AppData,
+  Invoice,
+  InvoiceItem,
+  InvoiceItemPatch,
+  InvoicePatch,
+  InvoiceSummary,
+  Project,
+  ProjectInput,
+  RunningEntry,
+  Task,
+  TaskPatch,
+  TimeEntry,
+} from '../shared/types'
 import { transaction } from './database'
+import { formatDateSpan } from './format'
 import { uuidv7 } from './uuid'
 
 export type Api = ReturnType<typeof createApi>
@@ -27,6 +41,20 @@ export function createApi(db: DatabaseSync) {
   const requireProject = (id: string) => {
     if (!get('SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Project not found')
   }
+
+  const requireInvoice = (id: string) => {
+    if (!get('SELECT id FROM invoices WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Invoice not found')
+  }
+
+  const nextInvoiceNumber = () => {
+    const numbers = all<{ number: string }>('SELECT number FROM invoices WHERE deleted_at IS NULL')
+    const max = numbers.reduce((m, { number }) => Math.max(m, Number(/(\d+)\D*$/.exec(number)?.[1] ?? 0)), 0)
+    return `INV-${String(max + 1).padStart(4, '0')}`
+  }
+
+  const nextItemPosition = (invoiceId: string) =>
+    (get<{ position: number }>('SELECT COALESCE(MAX(position), 0) + 1 AS position FROM invoice_items WHERE invoice_id = ?', invoiceId)!)
+      .position
 
   const stopRunning = (at: number) =>
     run(
@@ -69,11 +97,15 @@ export function createApi(db: DatabaseSync) {
       )
       const tasks = all<Task>(
         `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.created_at AS createdAt,
+           i.id AS invoiceId, i.number AS invoiceNumber,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
              WHERE e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
            ), 0) AS trackedMs
-         FROM tasks t WHERE t.deleted_at IS NULL ORDER BY t.created_at DESC, t.id DESC`,
+         FROM tasks t
+         LEFT JOIN invoice_items ii ON ii.task_id = t.id AND ii.deleted_at IS NULL
+         LEFT JOIN invoices i ON i.id = ii.invoice_id AND i.deleted_at IS NULL
+         WHERE t.deleted_at IS NULL ORDER BY t.created_at DESC, t.id DESC`,
       )
       const running = get<RunningEntry>(
         'SELECT id, task_id AS taskId, started_at AS startedAt FROM time_entries WHERE ended_at IS NULL AND deleted_at IS NULL',
@@ -83,7 +115,14 @@ export function createApi(db: DatabaseSync) {
          WHERE t.deleted_at IS NULL AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL AND e.started_at >= ?`,
         weekStart,
       )
-      return { projects, tasks, running, weekMs: week?.ms ?? 0 }
+      const invoices = all<InvoiceSummary>(
+        `SELECT i.id, i.number, i.client, i.issue_date AS issueDate, i.due_date AS dueDate,
+           COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_cents)), 0) AS totalCents,
+           COUNT(ii.id) AS itemCount
+         FROM invoices i LEFT JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.deleted_at IS NULL
+         WHERE i.deleted_at IS NULL GROUP BY i.id ORDER BY i.issue_date DESC, i.created_at DESC`,
+      )
+      return { projects, tasks, invoices, running, weekMs: week?.ms ?? 0 }
     },
 
     createProject(input: ProjectInput): string {
@@ -239,6 +278,137 @@ export function createApi(db: DatabaseSync) {
         validateRange(startedAt, endedAt)
       }
       run('UPDATE time_entries SET started_at = ?, ended_at = ?, updated_at = ? WHERE id = ?', startedAt, endedAt, now, id)
+    },
+
+    createInvoice(issueDate: string, dueDate: string | null): string {
+      const id = uuidv7()
+      const now = Date.now()
+      run(
+        'INSERT INTO invoices (id, number, issue_date, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        id, nextInvoiceNumber(), validateDate(issueDate, 'Issue date')!, validateDate(dueDate, 'Due date'), now, now,
+      )
+      return id
+    },
+
+    getInvoice(id: string): { invoice: Invoice; items: InvoiceItem[] } {
+      const invoice = get<Invoice>(
+        `SELECT id, number, client, issue_date AS issueDate, due_date AS dueDate, notes FROM invoices
+         WHERE id = ? AND deleted_at IS NULL`,
+        id,
+      )
+      if (!invoice) throw new Error('Invoice not found')
+      const items = all<InvoiceItem>(
+        `SELECT id, invoice_id AS invoiceId, task_id AS taskId, description, quantity, unit_price_cents AS unitPriceCents
+         FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY position, id`,
+        id,
+      )
+      return { invoice, items }
+    },
+
+    updateInvoice(id: string, patch: InvoicePatch): void {
+      requireInvoice(id)
+      const sets: string[] = []
+      const params: SQLInputValue[] = []
+      if (patch.number !== undefined) {
+        sets.push('number = ?')
+        params.push(requireText(patch.number, 'Invoice number'))
+      }
+      if (patch.client !== undefined) {
+        sets.push('client = ?')
+        params.push(patch.client.trim())
+      }
+      if (patch.issueDate !== undefined) {
+        sets.push('issue_date = ?')
+        params.push(validateDate(patch.issueDate, 'Issue date') ?? requireText('', 'Issue date'))
+      }
+      if (patch.dueDate !== undefined) {
+        sets.push('due_date = ?')
+        params.push(validateDate(patch.dueDate, 'Due date'))
+      }
+      if (patch.notes !== undefined) {
+        sets.push('notes = ?')
+        params.push(patch.notes)
+      }
+      if (sets.length === 0) return
+      run(`UPDATE invoices SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, ...params, Date.now(), id)
+    },
+
+    deleteInvoice(id: string): void {
+      const now = Date.now()
+      transaction(db, () => {
+        run('UPDATE invoice_items SET deleted_at = ?, updated_at = ? WHERE invoice_id = ? AND deleted_at IS NULL', now, now, id)
+        run('UPDATE invoices SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
+      })
+    },
+
+    addTasksToInvoice(invoiceId: string, taskIds: string[]): void {
+      requireInvoice(invoiceId)
+      transaction(db, () => {
+        for (const taskId of taskIds) {
+          const task = get<{ title: string; trackedMs: number; rate: number | null; firstStart: number | null; lastEnd: number | null }>(
+            `SELECT t.title, p.hourly_rate_cents AS rate,
+               COALESCE(SUM(e.ended_at - e.started_at), 0) AS trackedMs,
+               MIN(e.started_at) AS firstStart, MAX(e.ended_at) AS lastEnd
+             FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
+             LEFT JOIN time_entries e ON e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
+             WHERE t.id = ? AND t.deleted_at IS NULL GROUP BY t.id`,
+            taskId,
+          )
+          if (!task) throw new Error('Task not found')
+          if (get('SELECT id FROM invoice_items WHERE task_id = ? AND deleted_at IS NULL', taskId)) {
+            throw new Error(`"${task.title}" is already on an invoice`)
+          }
+          const description =
+            task.firstStart !== null && task.lastEnd !== null
+              ? `${task.title} (${formatDateSpan(task.firstStart, task.lastEnd)})`
+              : task.title
+          const now = Date.now()
+          run(
+            `INSERT INTO invoice_items (id, invoice_id, task_id, description, quantity, unit_price_cents, position, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            uuidv7(now), invoiceId, taskId, description, Math.round(task.trackedMs / 36000) / 100, task.rate ?? 0,
+            nextItemPosition(invoiceId), now, now,
+          )
+        }
+      })
+    },
+
+    addInvoiceItem(invoiceId: string): string {
+      requireInvoice(invoiceId)
+      const now = Date.now()
+      const id = uuidv7(now)
+      run(
+        'INSERT INTO invoice_items (id, invoice_id, quantity, position, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?)',
+        id, invoiceId, nextItemPosition(invoiceId), now, now,
+      )
+      return id
+    },
+
+    updateInvoiceItem(id: string, patch: InvoiceItemPatch): void {
+      if (!get('SELECT id FROM invoice_items WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Line item not found')
+      const sets: string[] = []
+      const params: SQLInputValue[] = []
+      if (patch.description !== undefined) {
+        sets.push('description = ?')
+        params.push(patch.description)
+      }
+      if (patch.quantity !== undefined) {
+        if (!Number.isFinite(patch.quantity)) throw new Error('Units must be a number')
+        sets.push('quantity = ?')
+        params.push(patch.quantity)
+      }
+      if (patch.unitPriceCents !== undefined) {
+        if (!Number.isInteger(patch.unitPriceCents)) throw new Error('Amount per unit must be a valid amount')
+        sets.push('unit_price_cents = ?')
+        params.push(patch.unitPriceCents)
+      }
+      if (sets.length === 0) return
+      run(`UPDATE invoice_items SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, ...params, Date.now(), id)
+    },
+
+    deleteInvoiceItem(id: string): void {
+      const now = Date.now()
+      run('UPDATE invoice_items SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
     },
 
     getRunning(): (RunningEntry & { title: string }) | null {

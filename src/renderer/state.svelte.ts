@@ -1,11 +1,29 @@
-import type { AwayAction, AwayPrompt, Project, ProjectInput, RunningEntry, Task, TaskPatch } from '../shared/types'
+import type {
+  AwayAction,
+  AwayPrompt,
+  InvoiceItemPatch,
+  InvoicePatch,
+  InvoiceSummary,
+  Project,
+  ProjectInput,
+  RunningEntry,
+  Task,
+  TaskPatch,
+} from '../shared/types'
 import { api } from './api'
-import { startOfWeek } from './format'
+import { startOfWeek, toDateInput } from './format'
 
-export type View = { kind: 'inbox' } | { kind: 'all' } | { kind: 'project'; projectId: string }
+export type View =
+  | { kind: 'inbox' }
+  | { kind: 'all' }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'invoices' }
+  | { kind: 'invoice'; invoiceId: string }
 
-export const sameView = (a: View | null, b: View | null): boolean =>
-  !!a && !!b && a.kind === b.kind && (a.kind !== 'project' || (b.kind === 'project' && a.projectId === b.projectId))
+export const viewKey = (view: View): string =>
+  view.kind === 'project' ? `project:${view.projectId}` : view.kind === 'invoice' ? `invoice:${view.invoiceId}` : view.kind
+
+export const sameView = (a: View | null, b: View | null): boolean => !!a && !!b && viewKey(a) === viewKey(b)
 
 const TABS_KEY = 'tabs'
 
@@ -22,6 +40,7 @@ export const PROJECT_COLORS = ['#b387fa', '#5fb3f5', '#fd6f9c', '#3ec28f', '#f5c
 class AppState {
   projects = $state<Project[]>([])
   tasks = $state<Task[]>([])
+  invoices = $state<InvoiceSummary[]>([])
   running = $state<RunningEntry | null>(null)
   completedWeekMs = $state(0)
   weekStart = $state(startOfWeek())
@@ -65,7 +84,12 @@ class AppState {
     if (!view) return []
     if (view.kind === 'inbox') return this.tasks.filter((t) => !t.projectId)
     if (view.kind === 'project') return this.tasks.filter((t) => t.projectId === view.projectId)
-    return this.tasks
+    if (view.kind === 'all') return this.tasks
+    return []
+  }
+
+  invoice(id: string | null): InvoiceSummary | null {
+    return this.invoices.find((i) => i.id === id) ?? null
   }
 
   isRunningIn(view: View): boolean {
@@ -117,9 +141,12 @@ class AppState {
     const data = await api.getData(this.weekStart)
     this.projects = data.projects
     this.tasks = data.tasks
+    this.invoices = data.invoices
     this.running = data.running
     this.completedWeekMs = data.weekMs
-    const tabs = this.tabs.filter((t) => t.kind !== 'project' || this.project(t.projectId))
+    const tabs = this.tabs.filter(
+      (t) => (t.kind !== 'project' || this.project(t.projectId)) && (t.kind !== 'invoice' || this.invoice(t.invoiceId)),
+    )
     if (tabs.length !== this.tabs.length) {
       const active = this.view
       const index = tabs.findIndex((t) => sameView(t, active))
@@ -177,6 +204,13 @@ class AppState {
     } catch {}
   }
 
+  revealTask(taskId: string) {
+    const task = this.tasks.find((t) => t.id === taskId)
+    if (!task) return
+    this.show(task.projectId ? { kind: 'project', projectId: task.projectId } : { kind: 'inbox' })
+    this.selectedTaskId = task.id
+  }
+
   select(task: Task | null) {
     this.selectedTaskId = task?.id ?? null
   }
@@ -226,6 +260,37 @@ class AppState {
   async resolveAway(action: AwayAction) {
     this.away = null
     await this.mutate(() => api.resolveAway(action))
+  }
+
+  async createInvoice() {
+    const today = new Date()
+    const due = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 30)
+    const id = await this.mutate(() => api.createInvoice(toDateInput(today.getTime()), toDateInput(due.getTime())))
+    if (id) this.show({ kind: 'invoice', invoiceId: id })
+  }
+
+  updateInvoice(id: string, patch: InvoicePatch) {
+    return this.mutate(() => api.updateInvoice(id, patch))
+  }
+
+  deleteInvoice(id: string) {
+    return this.mutate(() => api.deleteInvoice(id))
+  }
+
+  addTasksToInvoice(invoiceId: string, taskIds: string[]) {
+    return this.mutate(() => api.addTasksToInvoice(invoiceId, taskIds))
+  }
+
+  addInvoiceItem(invoiceId: string) {
+    return this.mutate(() => api.addInvoiceItem(invoiceId))
+  }
+
+  updateInvoiceItem(id: string, patch: InvoiceItemPatch) {
+    return this.mutate(() => api.updateInvoiceItem(id, patch))
+  }
+
+  deleteInvoiceItem(id: string) {
+    return this.mutate(() => api.deleteInvoiceItem(id))
   }
 
   deleteEntry(id: string) {

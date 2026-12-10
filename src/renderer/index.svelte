@@ -6,6 +6,8 @@
   import StatusBar from './components/StatusBar.svelte'
   import Sidebar from './components/Sidebar.svelte'
   import TaskList from './components/TaskList.svelte'
+  import InvoiceList from './components/InvoiceList.svelte'
+  import InvoiceEditor from './components/InvoiceEditor.svelte'
   import TaskDetail from './components/TaskDetail.svelte'
   import ProjectDialog from './components/ProjectDialog.svelte'
   import AwayDialog from './components/AwayDialog.svelte'
@@ -51,7 +53,15 @@
       <TopBar {sidebarCollapsed} onexpand={() => setSidebarCollapsed(false)} />
       <div class="flex flex-1 min-h-0">
         <main class="flex-1 min-w-0 overflow-y-auto">
-          <TaskList />
+          {#if app.view?.kind === 'invoices'}
+            <InvoiceList />
+          {:else if app.view?.kind === 'invoice'}
+            {#key app.view.invoiceId}
+              <InvoiceEditor invoiceId={app.view.invoiceId} />
+            {/key}
+          {:else}
+            <TaskList />
+          {/if}
         </main>
         {#if app.selectedTask}
           <Resizer bind:width={detailWidth} min={DETAIL.min} max={detailMax} edge="left" defaultWidth={DETAIL.default} storageKey={DETAIL.key} testid="resize-detail" />
