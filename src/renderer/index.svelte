@@ -8,6 +8,7 @@
   import TaskList from './components/TaskList.svelte'
   import TaskDetail from './components/TaskDetail.svelte'
   import ProjectDialog from './components/ProjectDialog.svelte'
+  import AwayDialog from './components/AwayDialog.svelte'
   import Resizer from './components/Resizer.svelte'
   import { loadFlag, loadWidth, saveFlag } from './panels'
 
@@ -63,6 +64,7 @@
   </div>
   <StatusBar />
   <ProjectDialog />
+  <AwayDialog />
   {#if app.error}
     <div class="toast toast-end">
       <div class="alert bg-base-300 border-error/40 text-sm" data-testid="error">

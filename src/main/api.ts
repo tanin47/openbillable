@@ -218,6 +218,39 @@ export function createApi(db: DatabaseSync) {
       run('UPDATE time_entries SET started_at = ?, ended_at = ?, updated_at = ? WHERE id = ?', startedAt, endedAt, now, id)
     },
 
+    getRunning(): (RunningEntry & { title: string }) | null {
+      return get<RunningEntry & { title: string }>(
+        `SELECT e.id, e.task_id AS taskId, e.started_at AS startedAt, t.title FROM time_entries e
+         JOIN tasks t ON t.id = e.task_id WHERE e.ended_at IS NULL AND e.deleted_at IS NULL`,
+      )
+    },
+
+    stopEntryAt(id: string, at: number): void {
+      const now = Date.now()
+      const changed = run(
+        `UPDATE time_entries SET ended_at = MIN(MAX(started_at, ?), ?), updated_at = ?
+         WHERE id = ? AND ended_at IS NULL AND deleted_at IS NULL`,
+        at, now, now, id,
+      )
+      if (changed.changes === 0) throw new Error('That timer is no longer running')
+    },
+
+    splitEntry(id: string, at: number): void {
+      const entry = get<{ taskId: string }>(
+        'SELECT task_id AS taskId FROM time_entries WHERE id = ? AND ended_at IS NULL AND deleted_at IS NULL',
+        id,
+      )
+      if (!entry) throw new Error('That timer is no longer running')
+      const now = Date.now()
+      transaction(db, () => {
+        run('UPDATE time_entries SET ended_at = MIN(MAX(started_at, ?), ?), updated_at = ? WHERE id = ?', at, now, now, id)
+        run(
+          'INSERT INTO time_entries (id, task_id, started_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          uuidv7(now), entry.taskId, now, now, now,
+        )
+      })
+    },
+
     deleteEntry(id: string): void {
       const now = Date.now()
       run(
