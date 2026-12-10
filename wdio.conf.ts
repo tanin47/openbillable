@@ -64,7 +64,7 @@ export const config: WebdriverIO.Config = {
                 ? path.join(__dirname, 'out', `OpenBillable-darwin-${process.arch}`, 'OpenBillable.app', 'Contents', 'MacOS', 'OpenBillable')
                 : process.platform === 'linux'
                     ? path.join(__dirname, 'out', `OpenBillable-linux-${process.arch}`, 'OpenBillable')
-                    : undefined,
+                    : path.join(__dirname, 'out', `OpenBillable-win32-${process.arch}`, 'OpenBillable.exe'),
             appArgs: []
         }
     }],
