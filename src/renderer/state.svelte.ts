@@ -26,6 +26,9 @@ export const viewKey = (view: View): string =>
 export const sameView = (a: View | null, b: View | null): boolean => !!a && !!b && viewKey(a) === viewKey(b)
 
 const TABS_KEY = 'tabs'
+const HISTORY_LIMIT = 100
+
+type Location = { view: View; taskId: string | null }
 
 function loadTabs(): { tabs: View[]; active: number } {
   try {
@@ -52,6 +55,8 @@ class AppState {
   error = $state<string | null>(null)
   projectDialog = $state<{ project: Project | null } | null>(null)
   away = $state<AwayPrompt | null>(null)
+  history = $state<Location[]>([])
+  historyIndex = $state(-1)
 
   constructor() {
     window.openbillable.onAway((prompt) => (this.away = prompt))
@@ -144,9 +149,7 @@ class AppState {
     this.invoices = data.invoices
     this.running = data.running
     this.completedWeekMs = data.weekMs
-    const tabs = this.tabs.filter(
-      (t) => (t.kind !== 'project' || this.project(t.projectId)) && (t.kind !== 'invoice' || this.invoice(t.invoiceId)),
-    )
+    const tabs = this.tabs.filter((t) => this.exists(t))
     if (tabs.length !== this.tabs.length) {
       const active = this.view
       const index = tabs.findIndex((t) => sameView(t, active))
@@ -154,6 +157,57 @@ class AppState {
     }
     if (this.selectedTaskId && !this.selectedTask) this.selectedTaskId = null
     this.version++
+  }
+
+  private exists(view: View): boolean {
+    if (view.kind === 'project') return !!this.project(view.projectId)
+    if (view.kind === 'invoice') return !!this.invoice(view.invoiceId)
+    return true
+  }
+
+  recordLocation(view: View | null, taskId: string | null) {
+    if (!view) return
+    const location = { view: $state.snapshot(view), taskId }
+    const current = this.history[this.historyIndex]
+    if (current && sameView(current.view, view)) {
+      if (current.taskId !== taskId) this.history[this.historyIndex] = location
+      return
+    }
+    this.history = [...this.history.slice(0, this.historyIndex + 1), location].slice(-HISTORY_LIMIT)
+    this.historyIndex = this.history.length - 1
+  }
+
+  private historyTarget(step: number): number {
+    for (let i = this.historyIndex + step; i >= 0 && i < this.history.length; i += step) {
+      const { view } = this.history[i]
+      if (this.exists(view) && !sameView(view, this.view)) return i
+    }
+    return -1
+  }
+
+  get canGoBack(): boolean {
+    return this.historyTarget(-1) >= 0
+  }
+
+  get canGoForward(): boolean {
+    return this.historyTarget(1) >= 0
+  }
+
+  goBack() {
+    this.go(-1)
+  }
+
+  goForward() {
+    this.go(1)
+  }
+
+  private go(step: number) {
+    const index = this.historyTarget(step)
+    if (index < 0) return
+    const { view, taskId } = this.history[index]
+    this.historyIndex = index
+    this.show(view)
+    this.selectedTaskId = taskId && this.tasks.some((t) => t.id === taskId) ? taskId : null
   }
 
   private async mutate<T>(fn: () => Promise<T>): Promise<T | undefined> {

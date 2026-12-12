@@ -25,7 +25,7 @@
 {/snippet}
 
 <aside style:width="{width}px" class="shrink-0 bg-base-200 border-r border-base-content/10 flex flex-col" data-testid="sidebar">
-  <div class={['h-11 shrink-0 flex items-center justify-end pr-2', mac ? 'pl-20' : 'pl-2']} style="-webkit-app-region: drag">
+  <div class={['h-9 shrink-0 flex items-center justify-end pr-2', mac ? 'pl-20' : 'pl-2']} style="-webkit-app-region: drag">
     <button class="btn btn-ghost btn-sm btn-square opacity-60 hover:opacity-100" title="Collapse sidebar" data-testid="collapse-sidebar" style="-webkit-app-region: no-drag" onclick={oncollapse}>
       <i class="ph ph-sidebar-simple text-lg"></i>
     </button>
