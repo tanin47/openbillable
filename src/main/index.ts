@@ -1,8 +1,10 @@
+import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
-import { app, BrowserWindow, ipcMain, Notification, powerMonitor } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from 'electron'
 import { createApi } from './api'
 import { openDatabase } from './database'
-import { createMonitor, type MonitorHost } from './monitor'
+import { renderInvoicePdf } from './invoicePdf'
+import { createMonitor, type Handlers, type MonitorHost } from './monitor'
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string
@@ -63,11 +65,32 @@ app.whenReady().then(() => {
     isFocused: () => BrowserWindow.getFocusedWindow() !== null,
   }
   const monitor = createMonitor(api, host)
+  const testPdf = { path: '' }
 
-  const handlers = {
+  const exportInvoicePdf = async (invoiceId: string) => {
+    const { invoice, items } = api.getInvoice(invoiceId)
+    const pdf = await renderInvoicePdf(invoice, items)
+    let file = testPdf.path
+    if (!testing) {
+      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const options = {
+        defaultPath: path.join(app.getPath('downloads'), `${invoice.number.replace(/[/\\:*?"<>|]/g, '-')}.pdf`),
+        filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      }
+      const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return null
+      file = result.filePath
+    }
+    await fs.writeFile(file, pdf)
+    if (!testing) void shell.openPath(file)
+    return file
+  }
+
+  const handlers: Handlers = {
     ...api,
     getAway: () => monitor.getAway(),
     resolveAway: monitor.resolveAway,
+    exportInvoicePdf,
   }
 
   ipcMain.handle('api', (_event, method: string, args: unknown[]) => {
@@ -83,6 +106,7 @@ app.whenReady().then(() => {
         api,
         monitor,
         notifications,
+        pdf: testPdf,
         reset: () => {
           db.exec('DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0

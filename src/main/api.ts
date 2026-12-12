@@ -4,7 +4,9 @@ import type {
   Invoice,
   InvoiceItem,
   InvoiceItemPatch,
+  InvoiceParty,
   InvoicePatch,
+  InvoiceSender,
   InvoiceSide,
   InvoiceSummary,
   PastInvoiceParty,
@@ -53,6 +55,10 @@ export function createApi(db: DatabaseSync) {
     const max = numbers.reduce((m, { number }) => Math.max(m, Number(/(\d+)\D*$/.exec(number)?.[1] ?? 0)), 0)
     return `INV-${String(max + 1).padStart(4, '0')}`
   }
+
+  const partyFields = (side: InvoiceSide) =>
+    side === 'from' ? (['name', 'email', 'address', 'phone', 'logo'] as const) : (['name', 'email', 'address', 'phone'] as const)
+  const partyColumns = (side: InvoiceSide) => partyFields(side).map((f) => `${side}_${f} AS ${f}`).join(', ')
 
   const nextItemPosition = (invoiceId: string) =>
     (get<{ position: number }>('SELECT COALESCE(MAX(position), 0) + 1 AS position FROM invoice_items WHERE invoice_id = ?', invoiceId)!)
@@ -290,64 +296,47 @@ export function createApi(db: DatabaseSync) {
     createInvoice(issueDate: string, dueDate: string | null): string {
       const id = uuidv7()
       const now = Date.now()
-      const from = get<{ name: string; email: string; address: string; phone: string }>(
-        `SELECT from_name AS name, from_email AS email, from_address AS address, from_phone AS phone FROM invoices
-         WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      const from = get<InvoiceSender>(
+        `SELECT ${partyColumns('from')} FROM invoices WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`,
       )
       run(
-        `INSERT INTO invoices (id, number, issue_date, due_date, from_name, from_email, from_address, from_phone, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO invoices (id, number, issue_date, due_date, from_name, from_email, from_address, from_phone, from_logo, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id, nextInvoiceNumber(), validateDate(issueDate, 'Issue date')!, validateDate(dueDate, 'Due date'),
-        from?.name ?? '', from?.email ?? '', from?.address ?? '', from?.phone ?? '', now, now,
+        from?.name ?? '', from?.email ?? '', from?.address ?? '', from?.phone ?? '', from?.logo ?? '', now, now,
       )
       return id
     },
 
     listPastInvoiceParties(side: InvoiceSide, excludeInvoiceId: string): PastInvoiceParty[] {
       if (side !== 'from' && side !== 'to') throw new Error('Invalid side')
-      const columns = `${side}_name, ${side}_email, ${side}_address, ${side}_phone`
-      return all<{ name: string; email: string; address: string; phone: string; invoiceNumber: string; issueDate: string }>(
-        `SELECT name, email, address, phone, invoiceNumber, issueDate FROM (
-           SELECT ${side}_name AS name, ${side}_email AS email, ${side}_address AS address, ${side}_phone AS phone,
-             number AS invoiceNumber, issue_date AS issueDate,
-             ROW_NUMBER() OVER (PARTITION BY ${columns} ORDER BY issue_date DESC, created_at DESC) AS rank
+      const columns = partyFields(side).map((f) => `${side}_${f}`)
+      return all<InvoiceParty & { logo?: string; invoiceNumber: string; issueDate: string; rank: number }>(
+        `SELECT * FROM (
+           SELECT ${partyColumns(side)}, number AS invoiceNumber, issue_date AS issueDate,
+             ROW_NUMBER() OVER (PARTITION BY ${columns.join(', ')} ORDER BY issue_date DESC, created_at DESC) AS rank
            FROM invoices
-           WHERE deleted_at IS NULL AND id != ? AND ${side}_name || ${side}_email || ${side}_address || ${side}_phone != ''
+           WHERE deleted_at IS NULL AND id != ? AND ${columns.join(' || ')} != ''
          ) WHERE rank = 1 ORDER BY issueDate DESC, invoiceNumber DESC`,
         excludeInvoiceId,
-      ).map(({ invoiceNumber, issueDate, ...party }) => ({ party, invoiceNumber, issueDate }))
+      ).map(({ invoiceNumber, issueDate, rank: _, ...party }) => ({ party, invoiceNumber, issueDate }))
     },
 
     getInvoice(id: string): { invoice: Invoice; items: InvoiceItem[] } {
-      const row = get<Record<string, string | null>>(
-        `SELECT id, number, po_number AS poNumber, issue_date AS issueDate, due_date AS dueDate, notes,
-           from_name, from_email, from_address, from_phone, to_name, to_email, to_address, to_phone
+      const row = get<Omit<Invoice, 'from' | 'to'>>(
+        `SELECT id, number, po_number AS poNumber, issue_date AS issueDate, due_date AS dueDate, notes
          FROM invoices WHERE id = ? AND deleted_at IS NULL`,
         id,
       )
       if (!row) throw new Error('Invoice not found')
-      const party = (side: 'from' | 'to') => ({
-        name: row[`${side}_name`]!,
-        email: row[`${side}_email`]!,
-        address: row[`${side}_address`]!,
-        phone: row[`${side}_phone`]!,
-      })
-      const invoice: Invoice = {
-        id: row.id!,
-        number: row.number!,
-        poNumber: row.poNumber!,
-        from: party('from'),
-        to: party('to'),
-        issueDate: row.issueDate!,
-        dueDate: row.dueDate,
-        notes: row.notes!,
-      }
+      const from = get<InvoiceSender>(`SELECT ${partyColumns('from')} FROM invoices WHERE id = ?`, id)!
+      const to = get<InvoiceParty>(`SELECT ${partyColumns('to')} FROM invoices WHERE id = ?`, id)!
       const items = all<InvoiceItem>(
         `SELECT id, invoice_id AS invoiceId, task_id AS taskId, description, quantity, unit_price_micros AS unitPriceMicros
          FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY position, id`,
         id,
       )
-      return { invoice, items }
+      return { invoice: { ...row, from, to }, items }
     },
 
     updateInvoice(id: string, patch: InvoicePatch): void {
@@ -363,11 +352,12 @@ export function createApi(db: DatabaseSync) {
         params.push(patch.poNumber.trim())
       }
       for (const side of ['from', 'to'] as const) {
-        for (const field of ['name', 'email', 'address', 'phone'] as const) {
-          const value = patch[side]?.[field]
+        for (const field of partyFields(side)) {
+          const value = (patch[side] as Partial<InvoiceSender> | undefined)?.[field]
           if (value === undefined) continue
+          if (field === 'logo' && value !== '' && !value.startsWith('data:image/')) throw new Error('Logo must be an image')
           sets.push(`${side}_${field} = ?`)
-          params.push(value.trim())
+          params.push(field === 'logo' ? value : value.trim())
         }
       }
       if (patch.issueDate !== undefined) {
