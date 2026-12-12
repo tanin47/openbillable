@@ -6,6 +6,7 @@ import { openDatabase } from './database'
 import { createIntegrations, fileSettingsStore, memorySettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
 import { createMonitor, type Handlers, type MonitorHost } from './monitor'
+import { handleSquirrelEvent, startAutoUpdater } from './updater'
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string
@@ -80,11 +81,15 @@ function createFakeMercury() {
   }
 }
 
+const squirrelEvent = handleSquirrelEvent()
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
 app.whenReady().then(() => {
+  if (squirrelEvent) return
+
   const dbArg = process.argv.find((arg) => arg.startsWith('--db='))
   const dbPath = dbArg ? dbArg.slice('--db='.length) : path.join(app.getPath('userData'), 'openbillable.sqlite')
   const testing = dbPath === ':memory:'
@@ -179,6 +184,7 @@ app.whenReady().then(() => {
     powerMonitor.on('lock-screen', () => monitor.markAway(Date.now(), 'locked'))
     powerMonitor.on('resume', () => monitor.markBack())
     powerMonitor.on('unlock-screen', () => monitor.markBack())
+    startAutoUpdater()
   }
 
   app.on('will-quit', () => db.close())

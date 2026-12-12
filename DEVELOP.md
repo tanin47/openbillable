@@ -99,3 +99,11 @@ npm run make
 ```
 
 This builds unsigned installers for the current platform into `out/make`. Signed and notarized builds for releases are produced by the [Release](.github/workflows/release.yml) workflow when a GitHub release is created. The release tag must match the version in `package.json` (e.g. `v0.1.0`).
+
+## Updates
+
+The direct-download builds for Mac and Windows update themselves through [update.electronjs.org](https://github.com/electron/update.electronjs.org), which serves the assets of this repo's GitHub releases. The app checks for an update at launch and then every hour, downloads it in the background, and asks to restart when it's ready.
+
+- Only the latest published release is offered. Drafts and pre-releases are skipped, so a pre-release is a safe way to try a build before users get it.
+- Mac updates use the signed `.zip` in the release, and Windows updates use the `RELEASES` file and `.nupkg`. Keep uploading them.
+- Updates are turned off in the Mac App Store build, in Linux builds, when running with `npm start`, and in tests.
