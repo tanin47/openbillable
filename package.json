@@ -1,6 +1,6 @@
 {
   "name": "openbillable",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Free, open-source, offline-first time tracker and invoicing desktop app for consultants. Sync via your own cloud and invoice through Mercury, Stripe, and more.",
   "keywords": [
     "time-tracking",
