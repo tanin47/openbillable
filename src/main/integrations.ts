@@ -4,8 +4,9 @@ import type { IntegrationSettings, MercuryAccount, MercurySendOptions, MercurySe
 import type { Api } from './api'
 import { createMercury } from './mercury'
 
-interface StoredSettings {
+export interface StoredSettings {
   mercury?: { apiKey?: string; sandbox?: boolean; accountId?: string }
+  backup?: { folder: string; bookmark?: string }
 }
 
 export interface SettingsStore {

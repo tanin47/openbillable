@@ -109,6 +109,8 @@ const migrations = [
   `,
 ]
 
+export const SCHEMA_VERSION = migrations.length
+
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {
   db.exec('BEGIN IMMEDIATE')
   try {

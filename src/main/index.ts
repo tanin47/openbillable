@@ -2,6 +2,7 @@ import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from 'electron'
 import { createApi } from './api'
+import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
 import { createIntegrations, fileSettingsStore, memorySettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
@@ -111,18 +112,47 @@ app.whenReady().then(() => {
   const testPdf = { path: '' }
   const testSettings = memorySettingsStore()
   const fakeMercury = createFakeMercury()
-  const integrations = createIntegrations(
-    api,
-    testing ? testSettings : fileSettingsStore(path.join(app.getPath('userData'), 'integrations.json')),
-    testing ? fakeMercury.fetch : fetch,
-  )
+  const settingsStore = testing ? testSettings : fileSettingsStore(path.join(app.getPath('userData'), 'integrations.json'))
+  const integrations = createIntegrations(api, settingsStore, testing ? fakeMercury.fetch : fetch)
+
+  const testBackup = { folder: '', file: '' }
+  const dialogWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+  const backups = createBackups(db, settingsStore, {
+    async pickFolder() {
+      if (testing) return testBackup.folder ? { folder: testBackup.folder } : null
+      const options = {
+        title: 'Choose a backup folder',
+        properties: ['openDirectory' as const, 'createDirectory' as const],
+        securityScopedBookmarks: process.mas,
+      }
+      const win = dialogWindow()
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+      if (result.canceled || !result.filePaths[0]) return null
+      return { folder: result.filePaths[0], ...(result.bookmarks?.[0] && { bookmark: result.bookmarks[0] }) }
+    },
+    async pickFile(defaultPath) {
+      if (testing) return testBackup.file || null
+      const options = {
+        title: 'Choose a backup to restore',
+        defaultPath,
+        properties: ['openFile' as const],
+        filters: [{ name: 'OpenBillable backup', extensions: ['sqlite'] }],
+      }
+      const win = dialogWindow()
+      const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+      return result.canceled ? null : (result.filePaths[0] ?? null)
+    },
+    tempDir: app.getPath('temp'),
+    beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'openbillable-before-restore.sqlite'),
+    onRestored: () => monitor.reset(),
+  })
 
   const exportInvoicePdf = async (invoiceId: string) => {
     const { invoice, items } = api.getInvoice(invoiceId)
     const pdf = await renderInvoicePdf(invoice, items)
     let file = testPdf.path
     if (!testing) {
-      const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const win = dialogWindow()
       const options = {
         defaultPath: path.join(app.getPath('downloads'), `${invoice.number.replace(/[/\\:*?"<>|]/g, '-')}.pdf`),
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
@@ -140,6 +170,7 @@ app.whenReady().then(() => {
   const handlers: Handlers = {
     ...publicApi,
     ...integrations,
+    ...backups.handlers,
     getAway: () => monitor.getAway(),
     resolveAway: monitor.resolveAway,
     exportInvoicePdf,
@@ -159,9 +190,13 @@ app.whenReady().then(() => {
         monitor,
         notifications,
         pdf: testPdf,
+        backup: testBackup,
+        backups,
         mercury: fakeMercury,
         reset: () => {
           testSettings.clear()
+          testBackup.folder = ''
+          testBackup.file = ''
           fakeMercury.reset()
           db.exec('DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
@@ -179,9 +214,13 @@ app.whenReady().then(() => {
     powerMonitor.on('lock-screen', () => monitor.markAway(Date.now(), 'locked'))
     powerMonitor.on('resume', () => monitor.markBack())
     powerMonitor.on('unlock-screen', () => monitor.markBack())
+    setInterval(() => backups.tick(), BACKUP_INTERVAL_MS)
   }
 
-  app.on('will-quit', () => db.close())
+  app.on('will-quit', () => {
+    backups.tick()
+    db.close()
+  })
 
   createWindow()
   monitor.tick()
