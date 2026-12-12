@@ -160,22 +160,6 @@
         </div>
       {/if}
     </div>
-    {#if side === 'from'}
-      <input type="file" accept="image/*" class="hidden" bind:this={logoInput} data-testid="invoice-logo-input" onchange={chooseLogo} />
-      {#if from.logo}
-        <div class="flex items-center gap-2">
-          <img src={from.logo} alt="Logo" class="max-h-14 max-w-48 object-contain rounded" data-testid="invoice-logo" />
-          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-change" onclick={() => logoInput?.click()}>Change</button>
-          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-remove" onclick={removeLogo}>
-            <i class="ph ph-trash text-sm"></i>Remove
-          </button>
-        </div>
-      {:else}
-        <button class="btn btn-ghost btn-xs self-start opacity-70" data-testid="invoice-logo-add" onclick={() => logoInput?.click()}>
-          <i class="ph ph-image text-sm"></i>Add logo
-        </button>
-      {/if}
-    {/if}
     <input
       class="input input-sm w-full"
       placeholder="Name"
@@ -209,6 +193,22 @@
       data-testid={`invoice-${side}-address`}
       onchange={() => saveParty(side, 'address')}
     ></textarea>
+    {#if side === 'from'}
+      <input type="file" accept="image/*" class="hidden" bind:this={logoInput} data-testid="invoice-logo-input" onchange={chooseLogo} />
+      {#if from.logo}
+        <div class="flex items-center gap-2">
+          <img src={from.logo} alt="Logo" class="max-h-14 max-w-48 object-contain rounded" data-testid="invoice-logo" />
+          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-change" onclick={() => logoInput?.click()}>Change</button>
+          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-remove" onclick={removeLogo}>
+            <i class="ph ph-trash text-sm"></i>Remove
+          </button>
+        </div>
+      {:else}
+        <button class="btn btn-ghost btn-xs self-start opacity-70" data-testid="invoice-logo-add" onclick={() => logoInput?.click()}>
+          <i class="ph ph-image text-sm"></i>Add logo
+        </button>
+      {/if}
+    {/if}
   </div>
 {/snippet}
 
@@ -226,10 +226,6 @@
       <button class="btn btn-ghost btn-sm ml-auto" data-testid="invoice-pdf" disabled={exporting} onclick={exportPdf}>
         <i class="ph ph-file-pdf text-base"></i>{exporting ? 'Generating…' : 'Download PDF'}
       </button>
-      <div class="text-right text-xs opacity-60 shrink-0">
-        Total
-        <div class="text-base font-semibold tabular-nums opacity-100" data-testid="invoice-total">{formatMoney(totalMicros)}</div>
-      </div>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -291,7 +287,7 @@
         <tfoot>
           <tr class="text-sm">
             <td colspan="3" class="text-right font-normal opacity-70">Total</td>
-            <td class="text-right tabular-nums font-semibold text-base-content">{formatMoney(totalMicros)}</td>
+            <td class="text-right tabular-nums font-semibold text-base-content" data-testid="invoice-total">{formatMoney(totalMicros)}</td>
             <td></td>
           </tr>
         </tfoot>

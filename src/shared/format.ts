@@ -5,7 +5,8 @@ export function formatMoney(micros: number): string {
 }
 
 export function lineAmountMicros(quantity: number, unitPriceMicros: number): number {
-  return Math.round(quantity * unitPriceMicros)
+  const cents = (quantity * unitPriceMicros) / 10000
+  return Math.sign(cents) * Math.round(Math.abs(cents)) * 10000
 }
 
 export function formatQuantity(quantity: number): string {

@@ -130,7 +130,7 @@ export function createApi(db: DatabaseSync) {
       )
       const invoices = all<InvoiceSummary>(
         `SELECT i.id, i.number, i.to_name AS toName, i.issue_date AS issueDate, i.due_date AS dueDate,
-           COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_micros)), 0) AS totalMicros,
+           COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_micros / 10000.0) * 10000), 0) AS totalMicros,
            COUNT(ii.id) AS itemCount
          FROM invoices i LEFT JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.deleted_at IS NULL
          WHERE i.deleted_at IS NULL GROUP BY i.id ORDER BY i.issue_date DESC, i.created_at DESC`,
