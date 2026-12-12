@@ -33,7 +33,15 @@ npm start
 
 This starts the app with webpack in watch mode. Changes to the renderer reload the window; type `rs` in the terminal to restart the main process.
 
-By default the app uses the database at `<userData>/openbillable.sqlite` (for example `~/Library/Application Support/OpenBillable` on Mac). To use a different database, pass `--db`:
+By default the app stores its data in Electron's `userData` folder, which is named after `name` in `package.json`:
+
+| OS | Database |
+| --- | --- |
+| Mac | `~/Library/Application Support/openbillable/openbillable.sqlite` |
+| Windows | `%APPDATA%\openbillable\openbillable.sqlite` |
+| Linux | `~/.config/openbillable/openbillable.sqlite` |
+
+The Mercury settings are saved next to it in `integrations.json`. To use a different database, pass `--db`:
 
 ```sh
 npm start -- -- --db=/path/to/test.sqlite
