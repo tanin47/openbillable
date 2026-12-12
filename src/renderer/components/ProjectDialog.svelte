@@ -33,17 +33,26 @@
     const input = { name, client, color, hourlyRateCents: rateCents }
     if (editing) await app.updateProject(editing.id, input)
     else await app.createProject(input)
-    dialog.close()
+    close()
   }
 
   async function remove() {
     if (!editing) return
     await app.deleteProject(editing.id)
+    close()
+  }
+
+  function close() {
+    app.projectDialog = null
     dialog.close()
+  }
+
+  function onClose() {
+    if (!dialog.open) app.projectDialog = null
   }
 </script>
 
-<dialog class="modal" bind:this={dialog} onclose={() => (app.projectDialog = null)}>
+<dialog class="modal" bind:this={dialog} onclose={onClose}>
   <form class="modal-box bg-base-200 max-w-sm flex flex-col gap-3" onsubmit={save} data-testid="project-dialog">
     <h3 class="font-semibold text-base">{editing ? 'Edit project' : 'New project'}</h3>
     <label class="flex flex-col gap-1 text-xs opacity-80">
@@ -83,7 +92,7 @@
           </button>
         {/if}
       {/if}
-      <button type="button" class="btn btn-sm btn-ghost" onclick={() => dialog.close()}>Cancel</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick={close}>Cancel</button>
       <button type="submit" class="btn btn-sm btn-neutral" disabled={!valid} data-testid="project-save">Save</button>
     </div>
   </form>

@@ -26,7 +26,7 @@
   async function save(e: SubmitEvent) {
     e.preventDefault()
     await app.saveMercurySettings({ sandbox, ...(apiKey.trim() && { apiKey }) })
-    dialog.close()
+    close()
   }
 
   async function testKey() {
@@ -54,9 +54,18 @@
     sandbox = false
     confirmingRemove = false
   }
+
+  function close() {
+    app.settingsOpen = false
+    dialog.close()
+  }
+
+  function onClose() {
+    if (!dialog.open) app.settingsOpen = false
+  }
 </script>
 
-<dialog class="modal" bind:this={dialog} onclose={() => (app.settingsOpen = false)}>
+<dialog class="modal" bind:this={dialog} onclose={onClose}>
   <form class="modal-box bg-base-200 max-w-md flex flex-col gap-4" onsubmit={save} data-testid="settings-dialog">
     <h3 class="font-semibold text-base">Settings</h3>
 
@@ -126,7 +135,7 @@
     </section>
 
     <div class="modal-action mt-0">
-      <button type="button" class="btn btn-sm btn-ghost" onclick={() => dialog.close()}>Cancel</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick={close}>Cancel</button>
       <button type="submit" class="btn btn-sm btn-neutral" data-testid="settings-save">Save</button>
     </div>
   </form>
