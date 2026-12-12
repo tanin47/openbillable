@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Invoice, InvoiceItem, InvoiceParty, InvoiceSide, PastInvoiceParty } from '../../shared/types'
+  import type { Invoice, InvoiceItem, InvoiceParty, InvoiceSender, InvoiceSide, PastInvoiceParty } from '../../shared/types'
   import { api } from '../api'
   import { app } from '../state.svelte'
   import { formatCalendarDate, formatMoney, lineAmountMicros } from '../format'
@@ -12,13 +12,15 @@
   let items = $state<InvoiceItem[]>([])
   let number = $state('')
   let poNumber = $state('')
-  let from = $state<InvoiceParty>({ name: '', email: '', address: '', phone: '' })
+  let from = $state<InvoiceSender>({ name: '', email: '', address: '', phone: '', logo: '' })
   let to = $state<InvoiceParty>({ name: '', email: '', address: '', phone: '' })
   let notes = $state('')
   let picking = $state(false)
   let confirmingDelete = $state(false)
   let pastSide = $state<InvoiceSide | null>(null)
   let pastParties = $state<PastInvoiceParty[]>([])
+  let exporting = $state(false)
+  let logoInput = $state<HTMLInputElement>()
 
   const totalMicros = $derived(items.reduce((sum, i) => sum + lineAmountMicros(i.quantity, i.unitPriceMicros), 0))
 
@@ -62,11 +64,50 @@
     pastSide = side
   }
 
-  function usePast(side: InvoiceSide, party: InvoiceParty) {
-    if (side === 'from') from = { ...party }
-    else to = { ...party }
+  function usePast(side: InvoiceSide, party: PastInvoiceParty['party']) {
+    if (side === 'from') from = { logo: '', ...party }
+    else to = { name: party.name, email: party.email, address: party.address, phone: party.phone }
     pastSide = null
-    app.updateInvoice(invoiceId, { [side]: { ...party } })
+    app.updateInvoice(invoiceId, { [side]: $state.snapshot(side === 'from' ? from : to) })
+  }
+
+  async function readLogo(file: File): Promise<string> {
+    const MAX_WIDTH = 800
+    const MAX_HEIGHT = 400
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, MAX_WIDTH / bitmap.width, MAX_HEIGHT / bitmap.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/png')
+  }
+
+  async function chooseLogo(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0]
+    e.currentTarget.value = ''
+    if (!file) return
+    try {
+      from.logo = await readLogo(file)
+    } catch {
+      app.error = "Couldn't read that image"
+      return
+    }
+    app.updateInvoice(invoiceId, { from: { logo: from.logo } })
+  }
+
+  function removeLogo() {
+    from.logo = ''
+    app.updateInvoice(invoiceId, { from: { logo: '' } })
+  }
+
+  async function exportPdf() {
+    exporting = true
+    try {
+      await app.exportInvoicePdf(invoiceId)
+    } finally {
+      exporting = false
+    }
   }
 
   function closePastOnOutsideClick(e: MouseEvent) {
@@ -96,6 +137,9 @@
               data-testid="past-party"
               onclick={() => usePast(side, past.party)}
             >
+              {#if past.party.logo}
+                <img src={past.party.logo} alt="" class="h-8 w-12 object-contain shrink-0" />
+              {/if}
               <div class="min-w-0 flex-1">
                 <div class={['text-sm truncate', !past.party.name && 'opacity-40']}>{past.party.name || 'No name'}</div>
                 {#if past.party.email || past.party.phone}
@@ -149,6 +193,22 @@
       data-testid={`invoice-${side}-address`}
       onchange={() => saveParty(side, 'address')}
     ></textarea>
+    {#if side === 'from'}
+      <input type="file" accept="image/*" class="hidden" bind:this={logoInput} data-testid="invoice-logo-input" onchange={chooseLogo} />
+      {#if from.logo}
+        <div class="flex items-center gap-2">
+          <img src={from.logo} alt="Logo" class="max-h-14 max-w-48 object-contain rounded" data-testid="invoice-logo" />
+          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-change" onclick={() => logoInput?.click()}>Change</button>
+          <button class="btn btn-ghost btn-xs opacity-70" data-testid="invoice-logo-remove" onclick={removeLogo}>
+            <i class="ph ph-trash text-sm"></i>Remove
+          </button>
+        </div>
+      {:else}
+        <button class="btn btn-ghost btn-xs self-start opacity-70" data-testid="invoice-logo-add" onclick={() => logoInput?.click()}>
+          <i class="ph ph-image text-sm"></i>Add logo
+        </button>
+      {/if}
+    {/if}
   </div>
 {/snippet}
 
@@ -163,10 +223,9 @@
         onchange={saveNumber}
         onkeydown={blurOnEnter}
       />
-      <div class="ml-auto text-right text-xs opacity-60 shrink-0">
-        Total
-        <div class="text-base font-semibold tabular-nums opacity-100" data-testid="invoice-total">{formatMoney(totalMicros)}</div>
-      </div>
+      <button class="btn btn-ghost btn-sm ml-auto" data-testid="invoice-pdf" disabled={exporting} onclick={exportPdf}>
+        <i class="ph ph-file-pdf text-base"></i>{exporting ? 'Generating…' : 'Download PDF'}
+      </button>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -228,7 +287,7 @@
         <tfoot>
           <tr class="text-sm">
             <td colspan="3" class="text-right font-normal opacity-70">Total</td>
-            <td class="text-right tabular-nums font-semibold text-base-content">{formatMoney(totalMicros)}</td>
+            <td class="text-right tabular-nums font-semibold text-base-content" data-testid="invoice-total">{formatMoney(totalMicros)}</td>
             <td></td>
           </tr>
         </tfoot>

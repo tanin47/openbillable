@@ -92,6 +92,9 @@ const migrations = [
   ALTER TABLE invoices ADD COLUMN from_phone TEXT NOT NULL DEFAULT '';
   ALTER TABLE invoices ADD COLUMN po_number TEXT NOT NULL DEFAULT '';
   `,
+  `
+  ALTER TABLE invoices ADD COLUMN from_logo TEXT NOT NULL DEFAULT '';
+  `,
 ]
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {

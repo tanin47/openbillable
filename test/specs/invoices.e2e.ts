@@ -1,3 +1,5 @@
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 import { $, $$, browser, expect } from '@wdio/globals'
 import { addProject, addTask, byTestId, openDialog, openTask, resetApp, setInput, tab, taskRow, todayAt } from '../pageobjects/app.ts'
 
@@ -43,6 +45,13 @@ async function setField(element: ReturnType<typeof $>, value: string) {
         el.dispatchEvent(new Event('input', { bubbles: true }))
         el.dispatchEvent(new Event('change', { bubbles: true }))
     }, await element, value)
+}
+
+async function uploadLogo() {
+    const input = byTestId('invoice-logo-input')
+    await browser.execute((el) => (el as unknown as HTMLElement).classList.remove('hidden'), await input)
+    await input.setValue(path.resolve('assets/icon.png'))
+    await byTestId('invoice-logo').waitForDisplayed()
 }
 
 describe('Invoices', () => {
@@ -177,15 +186,20 @@ describe('Invoices', () => {
         await setField(item(0, 'item-description'), 'Homepage design')
         await setField(item(0, 'item-quantity'), '3.25')
         await setField(item(0, 'item-rate'), '$1,200.50')
-        await expect(item(0, 'item-amount')).toHaveText('$3,901.625')
+        await expect(item(0, 'item-amount')).toHaveText('$3,901.63')
         await expect(item(0, 'item-rate')).toHaveValue('1200.50')
-        await expect(byTestId('invoice-total')).toHaveText('$3,901.625')
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
 
         await byTestId('add-item').click()
         await expect(items()).toBeElementsArrayOfSize(2)
         await setField(item(1, 'item-description'), 'Discount')
         await setField(item(1, 'item-rate'), '-101.625')
         await expect(byTestId('invoice-total')).toHaveText('$3,800.00')
+        await expect(item(1, 'item-amount')).toHaveText('-$101.63')
+        await byTestId('nav-invoices').click()
+        await expect(byTestId('invoice-row-total')).toHaveText('$3,800.00')
+        await tab('INV-0001').click()
+        await byTestId('invoice-editor').waitForDisplayed()
 
         await browser.refresh()
         await byTestId('invoice-editor').waitForDisplayed()
@@ -196,20 +210,20 @@ describe('Invoices', () => {
         await $$('[data-testid="invoice-item"]')[1].moveTo()
         await item(1, 'item-delete').click()
         await expect(items()).toBeElementsArrayOfSize(1)
-        await expect(byTestId('invoice-total')).toHaveText('$3,901.625')
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
     })
 
-    it('keeps up to 6 decimal places in units and amounts', async () => {
+    it('keeps up to 6 decimal places in units and rates, and rounds amounts to cents', async () => {
         await newInvoice()
         await byTestId('add-item').click()
         await setField(item(0, 'item-rate'), '100')
         await setField(item(0, 'item-quantity'), '1.234567')
         await expect(item(0, 'item-quantity')).toHaveValue('1.234567')
-        await expect(item(0, 'item-amount')).toHaveText('$123.4567')
+        await expect(item(0, 'item-amount')).toHaveText('$123.46')
         await setField(item(0, 'item-rate'), '0.1234567')
         await expect(item(0, 'item-rate')).toHaveValue('0.123457')
-        await expect(item(0, 'item-amount')).toHaveText('$0.152416')
-        await expect(byTestId('invoice-total')).toHaveText('$0.152416')
+        await expect(item(0, 'item-amount')).toHaveText('$0.15')
+        await expect(byTestId('invoice-total')).toHaveText('$0.15')
         await setField(item(0, 'item-rate'), '100')
         await expect(item(0, 'item-rate')).toHaveValue('100.00')
         await setField(item(0, 'item-quantity'), '0.0000004')
@@ -319,6 +333,57 @@ describe('Invoices', () => {
         await newInvoice()
         await byTestId('invoice-to-past').click()
         await expect(byTestId('no-past-parties')).toBeDisplayed()
+    })
+
+    it('adds, reuses and removes the from logo', async () => {
+        await newInvoice()
+        await expect(byTestId('invoice-logo')).not.toBeExisting()
+        await uploadLogo()
+        await expect(byTestId('invoice-logo')).toBeDisplayed()
+        await expect(byTestId('invoice-logo')).toHaveAttribute('src', expect.stringMatching(/^data:image\/png;base64,/))
+
+        await browser.refresh()
+        await byTestId('invoice-editor').waitForDisplayed()
+        await expect(byTestId('invoice-logo')).toBeDisplayed()
+
+        await byTestId('nav-invoices').click()
+        await byTestId('new-invoice').click()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0002')
+        await expect(byTestId('invoice-logo')).toBeDisplayed()
+
+        await byTestId('invoice-logo-remove').click()
+        await expect(byTestId('invoice-logo')).not.toBeExisting()
+        await expect(byTestId('invoice-logo-add')).toBeDisplayed()
+
+        await byTestId('invoice-from-past').click()
+        await $('[data-testid="past-party"]').click()
+        await expect(byTestId('invoice-logo')).toBeDisplayed()
+    })
+
+    it('generates the invoice PDF', async () => {
+        const file = path.resolve('test/data/invoice-e2e.pdf')
+        fs.mkdirSync(path.dirname(file), { recursive: true })
+        fs.rmSync(file, { force: true })
+        await browser.electron.execute((_electron, f) => {
+            (globalThis as unknown as { openbillableTest: { pdf: { path: string } } }).openbillableTest.pdf.path = f
+        }, file)
+
+        await newInvoice()
+        await uploadLogo()
+        await setField(byTestId('invoice-from-name'), 'Jane Freelancer')
+        await setField(byTestId('invoice-to-name'), 'Acme Corp')
+        await setField(byTestId('invoice-po-number'), 'PO-4521')
+        await byTestId('add-item').click()
+        await setField(item(0, 'item-description'), 'Consulting')
+        await byTestId('invoice-notes').click()
+        await setField(byTestId('invoice-notes'), 'Thank you for your business')
+        await byTestId('invoice-pdf').click()
+
+        await browser.waitUntil(() => fs.existsSync(file) && fs.statSync(file).size > 0, { timeoutMsg: 'PDF was not written' })
+        await expect(byTestId('invoice-pdf')).toBeEnabled()
+        const pdf = fs.readFileSync(file)
+        expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+        expect(pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1)
     })
 
     it('deletes an invoice and frees its tasks', async () => {

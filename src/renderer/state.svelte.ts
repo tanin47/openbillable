@@ -327,6 +327,10 @@ class AppState {
     return this.mutate(() => api.updateInvoice(id, patch))
   }
 
+  exportInvoicePdf(id: string) {
+    return this.mutate(() => api.exportInvoicePdf(id))
+  }
+
   deleteInvoice(id: string) {
     return this.mutate(() => api.deleteInvoice(id))
   }

@@ -1,3 +1,5 @@
+export { formatCalendarDate, formatMoney, formatQuantity, lineAmountMicros } from '../shared/format'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function formatClock(ms: number): string {
@@ -89,12 +91,6 @@ export function isOverdue(due: string, now: number = Date.now()): boolean {
   return dayDiff(due, now) < 0
 }
 
-const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 6 })
-
-export function formatMoney(micros: number): string {
-  return money.format(micros / 1e6)
-}
-
 export function formatPlainMoney(micros: number): string {
   return (micros / 1e6).toFixed(6).replace(/(\.\d\d\d*?)0+$/, '$1')
 }
@@ -102,17 +98,4 @@ export function formatPlainMoney(micros: number): string {
 export function parseMoney(text: string): number {
   const value = text.replace(/[$,\s]/g, '')
   return value === '' ? NaN : Math.round(Number(value) * 1e6)
-}
-
-export function lineAmountMicros(quantity: number, unitPriceMicros: number): number {
-  return Math.round(quantity * unitPriceMicros)
-}
-
-export function formatQuantity(quantity: number): string {
-  return String(Math.round(quantity * 1e6) / 1e6)
-}
-
-export function formatCalendarDate(value: string): string {
-  const [y, m, d] = value.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
 }

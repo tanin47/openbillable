@@ -24,7 +24,7 @@ function formatBadge(ms: number): string {
 
 export type Monitor = ReturnType<typeof createMonitor>
 
-export type Handlers = Api & Pick<Monitor, 'getAway' | 'resolveAway'>
+export type Handlers = Api & Pick<Monitor, 'getAway' | 'resolveAway'> & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
 
 export function createMonitor(api: Api, host: MonitorHost) {
   let away: { entryId: string; since: number; reason: AwayReason } | null = null

@@ -55,10 +55,14 @@ export interface InvoiceParty {
   phone: string
 }
 
+export interface InvoiceSender extends InvoiceParty {
+  logo: string
+}
+
 export type InvoiceSide = 'from' | 'to'
 
 export interface PastInvoiceParty {
-  party: InvoiceParty
+  party: InvoiceParty & { logo?: string }
   invoiceNumber: string
   issueDate: string
 }
@@ -67,7 +71,7 @@ export interface Invoice {
   id: string
   number: string
   poNumber: string
-  from: InvoiceParty
+  from: InvoiceSender
   to: InvoiceParty
   issueDate: string
   dueDate: string | null
@@ -86,7 +90,7 @@ export interface InvoiceItem {
 export interface InvoicePatch {
   number?: string
   poNumber?: string
-  from?: Partial<InvoiceParty>
+  from?: Partial<InvoiceSender>
   to?: Partial<InvoiceParty>
   issueDate?: string
   dueDate?: string | null
