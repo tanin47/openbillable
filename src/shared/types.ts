@@ -76,6 +76,35 @@ export interface Invoice {
   issueDate: string
   dueDate: string | null
   notes: string
+  sends: InvoiceSend[]
+}
+
+export type InvoiceProvider = 'mercury' | 'stripe'
+
+export interface InvoiceSend {
+  provider: InvoiceProvider
+  externalId: string
+  sentAt: number
+}
+
+export interface IntegrationSettings {
+  mercury: { configured: boolean; keyHint: string; sandbox: boolean; accountId: string }
+}
+
+export interface MercurySettingsInput {
+  apiKey?: string
+  sandbox: boolean
+}
+
+export interface MercuryAccount {
+  id: string
+  name: string
+}
+
+export interface MercurySendOptions {
+  accountId: string
+  sendEmail: boolean
+  achDebitEnabled: boolean
 }
 
 export interface InvoiceItem {

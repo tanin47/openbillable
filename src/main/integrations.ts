@@ -1,0 +1,110 @@
+import * as fs from 'node:fs'
+import { safeStorage } from 'electron'
+import type { IntegrationSettings, MercuryAccount, MercurySendOptions, MercurySettingsInput } from '../shared/types'
+import type { Api } from './api'
+import { createMercury } from './mercury'
+
+interface StoredSettings {
+  mercury?: { apiKey?: string; sandbox?: boolean; accountId?: string }
+}
+
+export interface SettingsStore {
+  read(): StoredSettings
+  write(settings: StoredSettings): void
+}
+
+const ENCRYPTED_PREFIX = 'encrypted:'
+
+export function fileSettingsStore(file: string): SettingsStore {
+  const encrypt = (value: string) =>
+    safeStorage.isEncryptionAvailable() ? ENCRYPTED_PREFIX + safeStorage.encryptString(value).toString('base64') : value
+  const decrypt = (value: string) =>
+    value.startsWith(ENCRYPTED_PREFIX) ? safeStorage.decryptString(Buffer.from(value.slice(ENCRYPTED_PREFIX.length), 'base64')) : value
+  return {
+    read() {
+      let settings: StoredSettings
+      try {
+        settings = JSON.parse(fs.readFileSync(file, 'utf8'))
+      } catch {
+        return {}
+      }
+      const apiKey = settings.mercury?.apiKey
+      if (apiKey) settings.mercury!.apiKey = decrypt(apiKey)
+      return settings
+    },
+    write(settings) {
+      const apiKey = settings.mercury?.apiKey
+      const stored = apiKey ? { ...settings, mercury: { ...settings.mercury, apiKey: encrypt(apiKey) } } : settings
+      fs.writeFileSync(file, JSON.stringify(stored, null, 2), { mode: 0o600 })
+    },
+  }
+}
+
+export function memorySettingsStore(): SettingsStore & { clear(): void } {
+  let settings: StoredSettings = {}
+  return {
+    read: () => structuredClone(settings),
+    write: (s) => (settings = structuredClone(s)),
+    clear: () => (settings = {}),
+  }
+}
+
+export type Integrations = ReturnType<typeof createIntegrations>
+
+export function createIntegrations(api: Api, store: SettingsStore, fetchFn: typeof fetch) {
+  const mercury = () => {
+    const settings = store.read().mercury
+    if (!settings?.apiKey) throw new Error('Add your Mercury API key in Settings first')
+    return createMercury(fetchFn, settings.apiKey, settings.sandbox ?? false)
+  }
+
+  return {
+    getIntegrationSettings(): IntegrationSettings {
+      const m = store.read().mercury
+      return {
+        mercury: {
+          configured: !!m?.apiKey,
+          keyHint: m?.apiKey ? m.apiKey.slice(-4) : '',
+          sandbox: m?.sandbox ?? false,
+          accountId: m?.accountId ?? '',
+        },
+      }
+    },
+
+    saveMercurySettings(input: MercurySettingsInput): void {
+      const settings = store.read()
+      const current = settings.mercury ?? {}
+      const apiKey = input.apiKey === undefined ? current.apiKey : input.apiKey.trim()
+      const keyChanged = apiKey !== current.apiKey || input.sandbox !== (current.sandbox ?? false)
+      store.write({
+        ...settings,
+        mercury: { apiKey: apiKey || undefined, sandbox: input.sandbox, accountId: keyChanged ? undefined : current.accountId },
+      })
+    },
+
+    async testMercurySettings(input: MercurySettingsInput): Promise<MercuryAccount[]> {
+      const apiKey = input.apiKey?.trim() || store.read().mercury?.apiKey
+      if (!apiKey) throw new Error('Enter an API key to test')
+      return createMercury(fetchFn, apiKey, input.sandbox).listAccounts()
+    },
+
+    listMercuryAccounts(): Promise<MercuryAccount[]> {
+      return mercury().listAccounts()
+    },
+
+    async sendInvoiceToMercury(invoiceId: string, options: MercurySendOptions): Promise<void> {
+      const client = mercury()
+      const { invoice, items } = api.getInvoice(invoiceId)
+      if (!options.accountId) throw new Error('Choose the account to get paid into')
+      if (!invoice.to.name.trim()) throw new Error('Add the name of who the invoice is to')
+      if (!invoice.to.email.trim()) throw new Error('Add the email of who the invoice is to')
+      if (!invoice.dueDate) throw new Error('Add a due date')
+      if (items.length === 0) throw new Error('Add at least one line item')
+      if (items.some((i) => !i.description.trim())) throw new Error('Every line item needs a description')
+      const externalId = await client.createInvoice(invoice, items, options)
+      api.recordInvoiceSend(invoiceId, 'mercury', externalId)
+      const settings = store.read()
+      store.write({ ...settings, mercury: { ...settings.mercury, accountId: options.accountId } })
+    },
+  }
+}

@@ -95,6 +95,18 @@ const migrations = [
   `
   ALTER TABLE invoices ADD COLUMN from_logo TEXT NOT NULL DEFAULT '';
   `,
+  `
+  CREATE TABLE invoice_sends (
+    id TEXT PRIMARY KEY,
+    invoice_id TEXT NOT NULL REFERENCES invoices(id),
+    provider TEXT NOT NULL,
+    external_id TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX invoice_sends_invoice_id ON invoice_sends(invoice_id);
+  `,
 ]
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {
