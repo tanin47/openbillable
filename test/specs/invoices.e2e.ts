@@ -10,6 +10,16 @@ async function trackTime(title: string, startHour: number, endHour: number, endM
     await expect(byTestId('entry-row')).toBeExisting()
 }
 
+async function completeTask(title: string) {
+    await taskRow(title).$('[data-testid="task-done"]').click()
+    await expect(byTestId('open-tasks')).not.toHaveText(expect.stringContaining(title))
+}
+
+async function showCompleted() {
+    if (!(await byTestId('done-tasks').isExisting())) await byTestId('toggle-done').click()
+    await byTestId('done-tasks').waitForDisplayed()
+}
+
 async function newInvoice() {
     await byTestId('nav-invoices').click()
     await byTestId('new-invoice').click()
@@ -60,10 +70,18 @@ describe('Invoices', () => {
         await addProject('Acme Website', 'Acme Corp', '150')
         await addTask('Homepage redesign')
         await addTask('Checkout bug')
+        await addTask('Still open')
         await trackTime('Homepage redesign', 9, 10, 30)
+        await completeTask('Homepage redesign')
+        await completeTask('Checkout bug')
 
         await newInvoice()
-        await importTasks('Homepage redesign', 'Checkout bug')
+        await openDialog('add-tasks', 'task-picker')
+        await expect(byTestId('picker-remark')).toHaveText('Only completed tasks are listed. A task can be on more than one invoice.')
+        await expect($('[data-testid="picker-task"][data-task-title="Still open"]')).not.toBeExisting()
+        for (const title of ['Homepage redesign', 'Checkout bug']) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
+        await byTestId('picker-add').click()
+        await expect(byTestId('task-picker')).not.toBeDisplayed()
 
         await expect(items()).toBeElementsArrayOfSize(2)
         const today = new Date()
@@ -85,10 +103,13 @@ describe('Invoices', () => {
         await addProject('Acme Website', '', '100')
         await addTask('Invoiced task')
         await addTask('Other task')
+        await completeTask('Invoiced task')
+        await completeTask('Other task')
         await newInvoice()
         await importTasks('Invoiced task')
 
         await tab('Acme Website').click()
+        await showCompleted()
         await expect(taskRow('Invoiced task').$('[data-testid="task-invoice"]')).toHaveText('INV-0001')
         await expect(taskRow('Other task').$('[data-testid="task-invoice"]')).not.toBeExisting()
 
@@ -101,6 +122,7 @@ describe('Invoices', () => {
         await expect(tab('INV-0001')).toHaveAttribute('data-active', 'true')
 
         await tab('Acme Website').click()
+        await showCompleted()
         await taskRow('Invoiced task').$('[data-testid="task-invoice"]').click()
         await expect(byTestId('invoice-editor')).toBeDisplayed()
 
@@ -109,10 +131,45 @@ describe('Invoices', () => {
         await expect(byTestId('detail-title')).toHaveValue('Invoiced task')
     })
 
+    it('puts a task on more than one invoice', async () => {
+        await addProject('Acme Website', '', '100')
+        await addTask('Shared task')
+        await completeTask('Shared task')
+        await newInvoice()
+        await importTasks('Shared task')
+        await expect(item(0, 'item-other-invoices')).not.toBeExisting()
+
+        await newInvoice()
+        await openDialog('add-tasks', 'task-picker')
+        await expect($('[data-testid="picker-task"][data-task-title="Shared task"] [data-testid="picker-task-invoices"]')).toHaveText('INV-0001')
+        await $('[data-testid="picker-task"][data-task-title="Shared task"] input').click()
+        await byTestId('picker-add').click()
+        await expect(byTestId('task-picker')).not.toBeDisplayed()
+
+        await expect(item(0, 'item-other-invoices')).toHaveText(expect.stringMatching(/^Also on\s+INV-0001$/))
+        await byTestId('add-tasks').click()
+        await expect(byTestId('picker-empty')).toBeDisplayed()
+        await browser.keys('Escape')
+        await expect(byTestId('task-picker')).not.toBeDisplayed()
+
+        await item(0, 'item-other-invoice').click()
+        await expect(tab('INV-0001')).toHaveAttribute('data-active', 'true')
+        await expect(item(0, 'item-other-invoices')).toHaveText(expect.stringMatching(/^Also on\s+INV-0002$/))
+
+        await tab('Acme Website').click()
+        await showCompleted()
+        await expect(taskRow('Shared task').$('[data-testid="task-invoice"]')).toHaveText('2 invoices')
+        await openTask('Shared task')
+        await expect($$('[data-testid="detail-invoice"]')).toBeElementsArrayOfSize(2)
+        await $$('[data-testid="detail-invoice"]')[1].click()
+        await expect(tab('INV-0002')).toHaveAttribute('data-active', 'true')
+    })
+
     it('edits line items', async () => {
         await addProject('Acme Website', '', '100')
         await addTask('Design work')
         await trackTime('Design work', 9, 11)
+        await completeTask('Design work')
         await newInvoice()
         await importTasks('Design work')
         await expect(item(0, 'item-amount')).toHaveText('$200.00')
@@ -120,14 +177,14 @@ describe('Invoices', () => {
         await setField(item(0, 'item-description'), 'Homepage design')
         await setField(item(0, 'item-quantity'), '3.25')
         await setField(item(0, 'item-rate'), '$1,200.50')
-        await expect(item(0, 'item-amount')).toHaveText('$3,901.63')
+        await expect(item(0, 'item-amount')).toHaveText('$3,901.625')
         await expect(item(0, 'item-rate')).toHaveValue('1200.50')
-        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.625')
 
         await byTestId('add-item').click()
         await expect(items()).toBeElementsArrayOfSize(2)
         await setField(item(1, 'item-description'), 'Discount')
-        await setField(item(1, 'item-rate'), '-101.63')
+        await setField(item(1, 'item-rate'), '-101.625')
         await expect(byTestId('invoice-total')).toHaveText('$3,800.00')
 
         await browser.refresh()
@@ -139,7 +196,30 @@ describe('Invoices', () => {
         await $$('[data-testid="invoice-item"]')[1].moveTo()
         await item(1, 'item-delete').click()
         await expect(items()).toBeElementsArrayOfSize(1)
-        await expect(byTestId('invoice-total')).toHaveText('$3,901.63')
+        await expect(byTestId('invoice-total')).toHaveText('$3,901.625')
+    })
+
+    it('keeps up to 6 decimal places in units and amounts', async () => {
+        await newInvoice()
+        await byTestId('add-item').click()
+        await setField(item(0, 'item-rate'), '100')
+        await setField(item(0, 'item-quantity'), '1.234567')
+        await expect(item(0, 'item-quantity')).toHaveValue('1.234567')
+        await expect(item(0, 'item-amount')).toHaveText('$123.4567')
+        await setField(item(0, 'item-rate'), '0.1234567')
+        await expect(item(0, 'item-rate')).toHaveValue('0.123457')
+        await expect(item(0, 'item-amount')).toHaveText('$0.152416')
+        await expect(byTestId('invoice-total')).toHaveText('$0.152416')
+        await setField(item(0, 'item-rate'), '100')
+        await expect(item(0, 'item-rate')).toHaveValue('100.00')
+        await setField(item(0, 'item-quantity'), '0.0000004')
+        await expect(item(0, 'item-quantity')).toHaveValue('0')
+        await setField(item(0, 'item-quantity'), '2.1234567')
+        await expect(item(0, 'item-quantity')).toHaveValue('2.123457')
+
+        await browser.refresh()
+        await byTestId('invoice-editor').waitForDisplayed()
+        await expect(item(0, 'item-quantity')).toHaveValue('2.123457')
     })
 
     it('reverts invalid line item numbers', async () => {
@@ -172,6 +252,7 @@ describe('Invoices', () => {
     it('deletes an invoice and frees its tasks', async () => {
         await addProject('Acme Website', '', '100')
         await addTask('Billed task')
+        await completeTask('Billed task')
         await newInvoice()
         await importTasks('Billed task')
 
@@ -183,6 +264,7 @@ describe('Invoices', () => {
         await expect(byTestId('no-invoices')).toBeDisplayed()
 
         await byTestId('nav-project-Acme Website').click()
+        await showCompleted()
         await expect(taskRow('Billed task').$('[data-testid="task-invoice"]')).not.toBeExisting()
 
         await newInvoice()
@@ -192,10 +274,12 @@ describe('Invoices', () => {
 
     it('keeps the line item when its task is deleted', async () => {
         await addTask('Deleted later')
+        await completeTask('Deleted later')
         await newInvoice()
         await importTasks('Deleted later')
 
         await byTestId('nav-inbox').click()
+        await showCompleted()
         await openTask('Deleted later')
         await byTestId('task-delete').click()
         await byTestId('task-delete-confirm').click()
@@ -210,7 +294,7 @@ describe('Invoices', () => {
             type Api = {
                 createTask(title: string, projectId: string | null): string
                 addEntry(taskId: string, startedAt: number, endedAt: number): string
-                startTimer(taskId: string): string
+                updateTask(id: string, patch: { done: boolean }): void
                 createInvoice(issueDate: string, dueDate: string | null): string
                 addTasksToInvoice(invoiceId: string, taskIds: string[]): void
                 getInvoice(id: string): { items: { description: string }[] }
@@ -220,6 +304,7 @@ describe('Invoices', () => {
             const task = (title: string, entries: [number, number][]) => {
                 const id = api.createTask(title, null)
                 for (const [start, end] of entries) api.addEntry(id, start, end)
+                api.updateTask(id, { done: true })
                 return id
             }
             const ids = [
@@ -230,10 +315,8 @@ describe('Invoices', () => {
                 task('Past midnight', [[at(2026, 3, 5, 23), at(2026, 3, 6, 1)]]),
                 task('No time', []),
             ]
-            const running = task('Running only', [])
-            api.startTimer(running)
             const invoice = api.createInvoice('2026-03-10', null)
-            api.addTasksToInvoice(invoice, [...ids, running])
+            api.addTasksToInvoice(invoice, ids)
             return api.getInvoice(invoice).items.map((i) => i.description)
         })
         expect(descriptions).toEqual([
@@ -243,7 +326,27 @@ describe('Invoices', () => {
             'Across years (Dec 30, 2025 – Jan 2, 2026)',
             'Past midnight (Mar 5 – 6, 2026)',
             'No time',
-            'Running only',
         ])
+    })
+
+    it('refuses to import tasks that are not completed', async () => {
+        const result = await browser.electron.execute(() => {
+            type Api = {
+                createTask(title: string, projectId: string | null): string
+                createInvoice(issueDate: string, dueDate: string | null): string
+                addTasksToInvoice(invoiceId: string, taskIds: string[]): void
+                getInvoice(id: string): { items: unknown[] }
+            }
+            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const invoice = api.createInvoice('2026-03-10', null)
+            let error = ''
+            try {
+                api.addTasksToInvoice(invoice, [api.createTask('Open task', null)])
+            } catch (e) {
+                error = (e as Error).message
+            }
+            return { error, count: api.getInvoice(invoice).items.length }
+        })
+        expect(result).toEqual({ error: '"Open task" isn\'t completed', count: 0 })
     })
 })

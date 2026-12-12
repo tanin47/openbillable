@@ -72,6 +72,15 @@ const migrations = [
   CREATE UNIQUE INDEX invoice_items_one_per_task ON invoice_items(task_id)
     WHERE task_id IS NOT NULL AND deleted_at IS NULL;
   `,
+  `
+  DROP INDEX invoice_items_one_per_task;
+  CREATE INDEX invoice_items_task_id ON invoice_items(task_id);
+  `,
+  `
+  ALTER TABLE invoice_items ADD COLUMN unit_price_micros INTEGER NOT NULL DEFAULT 0;
+  UPDATE invoice_items SET unit_price_micros = unit_price_cents * 10000;
+  ALTER TABLE invoice_items DROP COLUMN unit_price_cents;
+  `,
 ]
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {

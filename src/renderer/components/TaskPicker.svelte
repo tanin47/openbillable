@@ -10,7 +10,7 @@
   let projectFilter = $state('all')
   const selected = new SvelteSet<string>()
 
-  const available = $derived(app.tasks.filter((t) => !t.invoiceId))
+  const available = $derived(app.tasks.filter((t) => t.doneAt && !t.invoices.some((i) => i.id === invoiceId)))
   const filtered = $derived(
     available.filter((t) => projectFilter === 'all' || (projectFilter === 'none' ? !t.projectId : t.projectId === projectFilter)),
   )
@@ -55,6 +55,7 @@
         <option value="none">No project</option>
       </select>
     </div>
+    <p class="text-xs opacity-60 -mt-1" data-testid="picker-remark">Only completed tasks are listed. A task can be on more than one invoice.</p>
 
     <div class="max-h-96 overflow-y-auto flex flex-col gap-3">
       {#each groups as group (group.project?.id ?? 'none')}
@@ -74,13 +75,18 @@
                 checked={selected.has(task.id)}
                 onchange={(e) => (e.currentTarget.checked ? selected.add(task.id) : selected.delete(task.id))}
               />
-              <span class={['flex-1 truncate', task.doneAt && 'opacity-60']}>{task.title}</span>
+              <span class="flex-1 truncate">{task.title}</span>
+              {#if task.invoices.length}
+                <span class="text-xs opacity-60 shrink-0 truncate max-w-40" data-testid="picker-task-invoices">
+                  <i class="ph ph-receipt"></i> {task.invoices.map((i) => i.number).join(', ')}
+                </span>
+              {/if}
               <span class="text-xs tabular-nums opacity-60">{formatQuantity(Math.round(task.trackedMs / 36000) / 100)} h</span>
             </label>
           {/each}
         </div>
       {:else}
-        <p class="py-8 text-center opacity-40" data-testid="picker-empty">All tasks are already invoiced</p>
+        <p class="py-8 text-center opacity-40" data-testid="picker-empty">No completed tasks to add</p>
       {/each}
     </div>
 

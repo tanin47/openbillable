@@ -15,10 +15,14 @@ export interface Task {
   doneAt: number | null
   startDate: string | null
   dueDate: string | null
-  invoiceId: string | null
-  invoiceNumber: string | null
+  invoices: TaskInvoice[]
   createdAt: number
   trackedMs: number
+}
+
+export interface TaskInvoice {
+  id: string
+  number: string
 }
 
 export interface TimeEntry {
@@ -40,7 +44,7 @@ export interface InvoiceSummary {
   client: string
   issueDate: string
   dueDate: string | null
-  totalCents: number
+  totalMicros: number
   itemCount: number
 }
 
@@ -59,7 +63,7 @@ export interface InvoiceItem {
   taskId: string | null
   description: string
   quantity: number
-  unitPriceCents: number
+  unitPriceMicros: number
 }
 
 export interface InvoicePatch {
@@ -73,7 +77,7 @@ export interface InvoicePatch {
 export interface InvoiceItemPatch {
   description?: string
   quantity?: number
-  unitPriceCents?: number
+  unitPriceMicros?: number
 }
 
 export interface AppData {

@@ -95,18 +95,23 @@ export function createApi(db: DatabaseSync) {
          FROM projects p WHERE p.deleted_at IS NULL ORDER BY p.name COLLATE NOCASE`,
         weekStart,
       )
-      const tasks = all<Task>(
+      const taskInvoices = new Map<string, Task['invoices']>()
+      for (const row of all<{ taskId: string; id: string; number: string }>(
+        `SELECT DISTINCT ii.task_id AS taskId, i.id, i.number, i.issue_date, i.created_at
+         FROM invoice_items ii JOIN invoices i ON i.id = ii.invoice_id AND i.deleted_at IS NULL
+         WHERE ii.task_id IS NOT NULL AND ii.deleted_at IS NULL ORDER BY i.issue_date, i.created_at`,
+      )) {
+        taskInvoices.set(row.taskId, [...(taskInvoices.get(row.taskId) ?? []), { id: row.id, number: row.number }])
+      }
+      const tasks = all<Omit<Task, 'invoices'>>(
         `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.created_at AS createdAt,
-           i.id AS invoiceId, i.number AS invoiceNumber,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
              WHERE e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
            ), 0) AS trackedMs
          FROM tasks t
-         LEFT JOIN invoice_items ii ON ii.task_id = t.id AND ii.deleted_at IS NULL
-         LEFT JOIN invoices i ON i.id = ii.invoice_id AND i.deleted_at IS NULL
          WHERE t.deleted_at IS NULL ORDER BY t.created_at DESC, t.id DESC`,
-      )
+      ).map((t) => ({ ...t, invoices: taskInvoices.get(t.id) ?? [] }))
       const running = get<RunningEntry>(
         'SELECT id, task_id AS taskId, started_at AS startedAt FROM time_entries WHERE ended_at IS NULL AND deleted_at IS NULL',
       )
@@ -117,7 +122,7 @@ export function createApi(db: DatabaseSync) {
       )
       const invoices = all<InvoiceSummary>(
         `SELECT i.id, i.number, i.client, i.issue_date AS issueDate, i.due_date AS dueDate,
-           COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_cents)), 0) AS totalCents,
+           COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_micros)), 0) AS totalMicros,
            COUNT(ii.id) AS itemCount
          FROM invoices i LEFT JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.deleted_at IS NULL
          WHERE i.deleted_at IS NULL GROUP BY i.id ORDER BY i.issue_date DESC, i.created_at DESC`,
@@ -298,7 +303,7 @@ export function createApi(db: DatabaseSync) {
       )
       if (!invoice) throw new Error('Invoice not found')
       const items = all<InvoiceItem>(
-        `SELECT id, invoice_id AS invoiceId, task_id AS taskId, description, quantity, unit_price_cents AS unitPriceCents
+        `SELECT id, invoice_id AS invoiceId, task_id AS taskId, description, quantity, unit_price_micros AS unitPriceMicros
          FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY position, id`,
         id,
       )
@@ -345,8 +350,8 @@ export function createApi(db: DatabaseSync) {
       requireInvoice(invoiceId)
       transaction(db, () => {
         for (const taskId of taskIds) {
-          const task = get<{ title: string; trackedMs: number; rate: number | null; firstStart: number | null; lastEnd: number | null }>(
-            `SELECT t.title, p.hourly_rate_cents AS rate,
+          const task = get<{ title: string; doneAt: number | null; trackedMs: number; rate: number | null; firstStart: number | null; lastEnd: number | null }>(
+            `SELECT t.title, t.done_at AS doneAt, p.hourly_rate_cents AS rate,
                COALESCE(SUM(e.ended_at - e.started_at), 0) AS trackedMs,
                MIN(e.started_at) AS firstStart, MAX(e.ended_at) AS lastEnd
              FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
@@ -355,18 +360,16 @@ export function createApi(db: DatabaseSync) {
             taskId,
           )
           if (!task) throw new Error('Task not found')
-          if (get('SELECT id FROM invoice_items WHERE task_id = ? AND deleted_at IS NULL', taskId)) {
-            throw new Error(`"${task.title}" is already on an invoice`)
-          }
+          if (task.doneAt === null) throw new Error(`"${task.title}" isn't completed`)
           const description =
             task.firstStart !== null && task.lastEnd !== null
               ? `${task.title} (${formatDateSpan(task.firstStart, task.lastEnd)})`
               : task.title
           const now = Date.now()
           run(
-            `INSERT INTO invoice_items (id, invoice_id, task_id, description, quantity, unit_price_cents, position, created_at, updated_at)
+            `INSERT INTO invoice_items (id, invoice_id, task_id, description, quantity, unit_price_micros, position, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            uuidv7(now), invoiceId, taskId, description, Math.round(task.trackedMs / 36000) / 100, task.rate ?? 0,
+            uuidv7(now), invoiceId, taskId, description, Math.round(task.trackedMs / 36000) / 100, (task.rate ?? 0) * 10000,
             nextItemPosition(invoiceId), now, now,
           )
         }
@@ -397,10 +400,10 @@ export function createApi(db: DatabaseSync) {
         sets.push('quantity = ?')
         params.push(patch.quantity)
       }
-      if (patch.unitPriceCents !== undefined) {
-        if (!Number.isInteger(patch.unitPriceCents)) throw new Error('Amount per unit must be a valid amount')
-        sets.push('unit_price_cents = ?')
-        params.push(patch.unitPriceCents)
+      if (patch.unitPriceMicros !== undefined) {
+        if (!Number.isSafeInteger(patch.unitPriceMicros)) throw new Error('Amount per unit must be a valid amount')
+        sets.push('unit_price_micros = ?')
+        params.push(patch.unitPriceMicros)
       }
       if (sets.length === 0) return
       run(`UPDATE invoice_items SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, ...params, Date.now(), id)

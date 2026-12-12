@@ -78,19 +78,17 @@
     </select>
   </label>
 
-  <div class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
-    <i class="ph ph-receipt text-base"></i>Invoice
-    {#if task.invoiceId}
-      <button
-        class="btn btn-ghost btn-xs ml-auto"
-        data-testid="detail-invoice"
-        onclick={() => app.show({ kind: 'invoice', invoiceId: task.invoiceId! })}
-      >
-        {task.invoiceNumber}<i class="ph ph-arrow-square-out text-sm"></i>
-      </button>
-    {:else}
-      <span class="ml-auto opacity-50 pr-2" data-testid="detail-invoice-none">Not invoiced</span>
-    {/if}
+  <div class="flex items-start gap-2 text-xs opacity-80 whitespace-nowrap">
+    <span class="flex items-center gap-2 h-6"><i class="ph ph-receipt text-base"></i>{task.invoices.length > 1 ? 'Invoices' : 'Invoice'}</span>
+    <div class="ml-auto flex flex-wrap justify-end gap-0.5">
+      {#each task.invoices as invoice (invoice.id)}
+        <button class="btn btn-ghost btn-xs" data-testid="detail-invoice" onclick={() => app.show({ kind: 'invoice', invoiceId: invoice.id })}>
+          {invoice.number}<i class="ph ph-arrow-square-out text-sm"></i>
+        </button>
+      {:else}
+        <span class="opacity-50 pr-2 leading-6" data-testid="detail-invoice-none">Not invoiced</span>
+      {/each}
+    </div>
   </div>
 
   {#snippet dateField(label: string, testid: string, value: string | null, min: string | null, max: string | null, clearable: boolean, onset: (v: string | null) => void)}
