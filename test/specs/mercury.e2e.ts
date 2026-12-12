@@ -81,6 +81,7 @@ describe('Mercury', () => {
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
         await byTestId('settings-save').click()
+        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 
         await openDialog('open-settings', 'settings-dialog')
         await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
