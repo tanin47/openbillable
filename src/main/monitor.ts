@@ -1,5 +1,6 @@
 import type { AwayAction, AwayPrompt, AwayReason } from '../shared/types'
 import type { Api } from './api'
+import type { Integrations } from './integrations'
 
 export const AWAY_THRESHOLD_MS = 10 * 60 * 1000
 export const REMINDER_INTERVAL_MS = 4 * 60 * 60 * 1000
@@ -24,7 +25,7 @@ function formatBadge(ms: number): string {
 
 export type Monitor = ReturnType<typeof createMonitor>
 
-export type Handlers = Api & Pick<Monitor, 'getAway' | 'resolveAway'> & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
+export type Handlers = Omit<Api, 'recordInvoiceSend'> & Integrations & Pick<Monitor, 'getAway' | 'resolveAway'> & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
 
 export function createMonitor(api: Api, host: MonitorHost) {
   let away: { entryId: string; since: number; reason: AwayReason } | null = null

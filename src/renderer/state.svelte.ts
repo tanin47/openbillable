@@ -1,9 +1,13 @@
 import type {
   AwayAction,
   AwayPrompt,
+  IntegrationSettings,
+  InvoiceProvider,
   InvoiceItemPatch,
   InvoicePatch,
   InvoiceSummary,
+  MercurySendOptions,
+  MercurySettingsInput,
   Project,
   ProjectInput,
   RunningEntry,
@@ -38,6 +42,9 @@ function loadTabs(): { tabs: View[]; active: number } {
   return { tabs: [{ kind: 'inbox' }], active: 0 }
 }
 
+export const errorMessage = (e: unknown): string =>
+  e instanceof Error ? e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '') : String(e)
+
 export const PROJECT_COLORS = ['#b387fa', '#5fb3f5', '#fd6f9c', '#3ec28f', '#f5c25f', '#f87272', '#7dd3c0', '#9fb9d0']
 
 class AppState {
@@ -55,12 +62,17 @@ class AppState {
   error = $state<string | null>(null)
   projectDialog = $state<{ project: Project | null } | null>(null)
   away = $state<AwayPrompt | null>(null)
+  integrations = $state<IntegrationSettings | null>(null)
+  settingsOpen = $state(false)
+  setupRequired = $state<InvoiceProvider | null>(null)
+  sendingInvoice = $state<{ invoiceId: string; provider: InvoiceProvider } | null>(null)
   history = $state<Location[]>([])
   historyIndex = $state(-1)
 
   constructor() {
     window.openbillable.onAway((prompt) => (this.away = prompt))
     void api.getAway().then((prompt) => (this.away = prompt))
+    void this.loadIntegrations()
     setInterval(() => {
       this.now = Date.now()
       if (startOfWeek(this.now) !== this.weekStart) void this.refresh()
@@ -216,7 +228,7 @@ class AppState {
       this.error = null
       return result
     } catch (e) {
-      this.error = e instanceof Error ? e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '') : String(e)
+      this.error = errorMessage(e)
       return undefined
     } finally {
       await this.refresh()
@@ -329,6 +341,33 @@ class AppState {
 
   exportInvoicePdf(id: string) {
     return this.mutate(() => api.exportInvoicePdf(id))
+  }
+
+  async loadIntegrations() {
+    this.integrations = await api.getIntegrationSettings()
+  }
+
+  async saveMercurySettings(input: MercurySettingsInput) {
+    await this.mutate(() => api.saveMercurySettings(input))
+    await this.loadIntegrations()
+  }
+
+  async sendInvoiceTo(invoiceId: string, provider: InvoiceProvider) {
+    await this.loadIntegrations()
+    if (provider === 'mercury' && !this.integrations?.mercury.configured) {
+      this.setupRequired = provider
+      return
+    }
+    this.sendingInvoice = { invoiceId, provider }
+  }
+
+  async sendInvoiceToMercury(invoiceId: string, options: MercurySendOptions): Promise<boolean> {
+    const result = await this.mutate(async () => {
+      await api.sendInvoiceToMercury(invoiceId, options)
+      return true
+    })
+    await this.loadIntegrations()
+    return result === true
   }
 
   deleteInvoice(id: string) {

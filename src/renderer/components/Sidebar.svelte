@@ -48,4 +48,14 @@
       <p class="px-2 text-xs opacity-40">No projects yet</p>
     {/each}
   </div>
+
+  <div class="shrink-0 p-2 border-t border-base-content/10">
+    <button
+      class="flex items-center gap-2 px-2 py-1.5 rounded-md text-left w-full hover:bg-base-content/5 opacity-70"
+      data-testid="open-settings"
+      onclick={() => (app.settingsOpen = true)}
+    >
+      <i class="ph ph-gear text-base"></i>Settings
+    </button>
+  </div>
 </aside>

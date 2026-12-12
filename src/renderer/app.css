@@ -15,3 +15,12 @@ html, body {
     cursor: pointer;
   }
 }
+
+.input,
+.textarea,
+.select {
+  &:focus,
+  &:focus-within {
+    outline: none;
+  }
+}

@@ -3,6 +3,7 @@ import * as path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from 'electron'
 import { createApi } from './api'
 import { openDatabase } from './database'
+import { createIntegrations, fileSettingsStore, memorySettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
 import { createMonitor, type Handlers, type MonitorHost } from './monitor'
 
@@ -37,6 +38,48 @@ const focusWindow = () => {
   win.focus()
 }
 
+function createFakeMercury() {
+  const state = {
+    requests: [] as { method: string; url: string; authorization: string; body: unknown }[],
+    customers: [] as { id: string; name: string; email: string }[],
+    failWith: null as { status: number; body: unknown } | null,
+  }
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  return {
+    state,
+    reset() {
+      state.requests = []
+      state.customers = []
+      state.failWith = null
+    },
+    async fetch(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+      const url = new URL(String(input))
+      const method = init?.method ?? 'GET'
+      const body = init?.body ? JSON.parse(String(init.body)) : null
+      state.requests.push({ method, url: url.href, authorization: new Headers(init?.headers).get('Authorization') ?? '', body })
+      if (state.failWith) return json(state.failWith.body, state.failWith.status)
+      const route = `${method} ${url.pathname.replace(/^\/api\/v1/, '')}`
+      if (route === 'GET /accounts') {
+        return json({
+          accounts: [
+            { id: 'acc-checking', name: 'Mercury Checking', nickname: null, accountNumber: '1234567890', kind: 'checking', status: 'active' },
+            { id: 'acc-savings', name: 'Mercury Savings', nickname: 'Reserve', accountNumber: '9876543210', kind: 'savings', status: 'active' },
+            { id: 'acc-card', name: 'Credit', kind: 'creditCard', status: 'active' },
+          ],
+        })
+      }
+      if (route === 'GET /ar/customers') return json({ customers: state.customers, page: {} })
+      if (route === 'POST /ar/customers') {
+        const customer = { id: `cus-${state.customers.length + 1}`, name: body.name, email: body.email }
+        state.customers.push(customer)
+        return json(customer)
+      }
+      if (route === 'POST /ar/invoices') return json({ id: `mercury-${body.invoiceNumber}`, invoiceNumber: body.invoiceNumber, status: 'Unpaid' })
+      return json({ errors: { message: 'Not found' } }, 404)
+    },
+  }
+}
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
@@ -66,6 +109,13 @@ app.whenReady().then(() => {
   }
   const monitor = createMonitor(api, host)
   const testPdf = { path: '' }
+  const testSettings = memorySettingsStore()
+  const fakeMercury = createFakeMercury()
+  const integrations = createIntegrations(
+    api,
+    testing ? testSettings : fileSettingsStore(path.join(app.getPath('userData'), 'integrations.json')),
+    testing ? fakeMercury.fetch : fetch,
+  )
 
   const exportInvoicePdf = async (invoiceId: string) => {
     const { invoice, items } = api.getInvoice(invoiceId)
@@ -86,8 +136,10 @@ app.whenReady().then(() => {
     return file
   }
 
+  const { recordInvoiceSend: _, ...publicApi } = api
   const handlers: Handlers = {
-    ...api,
+    ...publicApi,
+    ...integrations,
     getAway: () => monitor.getAway(),
     resolveAway: monitor.resolveAway,
     exportInvoicePdf,
@@ -107,8 +159,11 @@ app.whenReady().then(() => {
         monitor,
         notifications,
         pdf: testPdf,
+        mercury: fakeMercury,
         reset: () => {
-          db.exec('DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
+          testSettings.clear()
+          fakeMercury.reset()
+          db.exec('DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
           monitor.reset()
         },

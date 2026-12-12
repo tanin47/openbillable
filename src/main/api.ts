@@ -6,6 +6,8 @@ import type {
   InvoiceItemPatch,
   InvoiceParty,
   InvoicePatch,
+  InvoiceProvider,
+  InvoiceSend,
   InvoiceSender,
   InvoiceSide,
   InvoiceSummary,
@@ -323,7 +325,7 @@ export function createApi(db: DatabaseSync) {
     },
 
     getInvoice(id: string): { invoice: Invoice; items: InvoiceItem[] } {
-      const row = get<Omit<Invoice, 'from' | 'to'>>(
+      const row = get<Omit<Invoice, 'from' | 'to' | 'sends'>>(
         `SELECT id, number, po_number AS poNumber, issue_date AS issueDate, due_date AS dueDate, notes
          FROM invoices WHERE id = ? AND deleted_at IS NULL`,
         id,
@@ -336,7 +338,21 @@ export function createApi(db: DatabaseSync) {
          FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY position, id`,
         id,
       )
-      return { invoice: { ...row, from, to }, items }
+      const sends = all<InvoiceSend>(
+        `SELECT provider, external_id AS externalId, created_at AS sentAt FROM invoice_sends
+         WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY created_at`,
+        id,
+      )
+      return { invoice: { ...row, from, to, sends }, items }
+    },
+
+    recordInvoiceSend(invoiceId: string, provider: InvoiceProvider, externalId: string): void {
+      requireInvoice(invoiceId)
+      const now = Date.now()
+      run(
+        'INSERT INTO invoice_sends (id, invoice_id, provider, external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        uuidv7(now), invoiceId, provider, externalId, now, now,
+      )
     },
 
     updateInvoice(id: string, patch: InvoicePatch): void {
@@ -380,6 +396,7 @@ export function createApi(db: DatabaseSync) {
       const now = Date.now()
       transaction(db, () => {
         run('UPDATE invoice_items SET deleted_at = ?, updated_at = ? WHERE invoice_id = ? AND deleted_at IS NULL', now, now, id)
+        run('UPDATE invoice_sends SET deleted_at = ?, updated_at = ? WHERE invoice_id = ? AND deleted_at IS NULL', now, now, id)
         run('UPDATE invoices SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
       })
     },

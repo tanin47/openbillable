@@ -20,7 +20,15 @@
   let pastSide = $state<InvoiceSide | null>(null)
   let pastParties = $state<PastInvoiceParty[]>([])
   let exporting = $state(false)
+  let sendMenuOpen = $state(false)
   let logoInput = $state<HTMLInputElement>()
+
+  const PROVIDERS = [
+    { id: 'mercury', name: 'Mercury', icon: 'ph-bank', comingSoon: false },
+    { id: 'stripe', name: 'Stripe', icon: 'ph-credit-card', comingSoon: true },
+  ] as const
+
+  const lastSend = $derived(invoice?.sends.at(-1) ?? null)
 
   const totalMicros = $derived(items.reduce((sum, i) => sum + lineAmountMicros(i.quantity, i.unitPriceMicros), 0))
 
@@ -110,14 +118,22 @@
     }
   }
 
-  function closePastOnOutsideClick(e: MouseEvent) {
-    if (pastSide && !(e.target as Element).closest('[data-past-menu]')) pastSide = null
+  function sendTo(provider: (typeof PROVIDERS)[number]) {
+    if (provider.comingSoon) return
+    sendMenuOpen = false
+    void app.sendInvoiceTo(invoiceId, provider.id)
+  }
+
+  function closeMenusOnOutsideClick(e: MouseEvent) {
+    const target = e.target as Element
+    if (pastSide && !target.closest('[data-past-menu]')) pastSide = null
+    if (sendMenuOpen && !target.closest('[data-send-menu]')) sendMenuOpen = false
   }
 
   const blurOnEnter = (e: KeyboardEvent) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()
 </script>
 
-<svelte:window onclick={closePastOnOutsideClick} />
+<svelte:window onclick={closeMenusOnOutsideClick} />
 
 {#snippet partyFields(side: InvoiceSide, label: string, party: InvoiceParty)}
   <div class="flex flex-col gap-1.5" data-testid={`invoice-${side}`}>
@@ -223,9 +239,40 @@
         onchange={saveNumber}
         onkeydown={blurOnEnter}
       />
-      <button class="btn btn-ghost btn-sm ml-auto" data-testid="invoice-pdf" disabled={exporting} onclick={exportPdf}>
+      {#if lastSend}
+        <span class="ml-auto text-xs opacity-60 flex items-center gap-1" data-testid="invoice-sent">
+          <i class="ph ph-check-circle text-sm"></i>Sent to {PROVIDERS.find((p) => p.id === lastSend.provider)?.name} on {new Date(
+            lastSend.sentAt,
+          ).toLocaleDateString()}
+        </span>
+      {/if}
+      <button class={['btn btn-ghost btn-sm', !lastSend && 'ml-auto']} data-testid="invoice-pdf" disabled={exporting} onclick={exportPdf}>
         <i class="ph ph-file-pdf text-base"></i>{exporting ? 'Generating…' : 'Download PDF'}
       </button>
+      <div class="relative" data-send-menu>
+        <button class="btn btn-ghost btn-sm" data-testid="invoice-send" onclick={() => (sendMenuOpen = !sendMenuOpen)}>
+          <i class="ph ph-paper-plane-tilt text-base"></i>Send to<i class="ph ph-caret-down text-xs opacity-60"></i>
+        </button>
+        {#if sendMenuOpen}
+          <div
+            class="absolute right-0 top-full mt-1 z-20 w-48 rounded-lg border border-base-content/10 bg-base-200 shadow-lg p-1"
+            data-testid="send-menu"
+          >
+            {#each PROVIDERS as provider (provider.id)}
+              <button
+                class={['w-full text-left rounded-md px-2 py-1.5 flex items-center gap-2', provider.comingSoon ? 'opacity-40 cursor-default' : 'hover:bg-base-300']}
+                data-testid={`send-${provider.id}`}
+                disabled={provider.comingSoon}
+                onclick={() => sendTo(provider)}
+              >
+                <i class="ph {provider.icon} text-base opacity-70"></i>
+                <span class="flex-1">{provider.name}</span>
+                {#if provider.comingSoon}<span class="text-xs">Coming soon</span>{/if}
+              </button>
+            {/each}
+          </div>
+        {/if}
+      </div>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
