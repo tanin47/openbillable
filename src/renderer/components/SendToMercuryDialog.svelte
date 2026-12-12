@@ -53,15 +53,24 @@
     const ok = await app.sendInvoiceToMercury(invoice.id, { accountId, sendEmail, achDebitEnabled })
     sending = false
     if (ok) {
-      dialog.close()
+      close()
       return
     }
     error = app.error
     app.error = null
   }
+
+  function close() {
+    app.sendingInvoice = null
+    dialog.close()
+  }
+
+  function onClose() {
+    if (!dialog.open) app.sendingInvoice = null
+  }
 </script>
 
-<dialog class="modal" bind:this={dialog} onclose={() => (app.sendingInvoice = null)}>
+<dialog class="modal" bind:this={dialog} onclose={onClose}>
   <form class="modal-box bg-base-200 max-w-md flex flex-col gap-3" onsubmit={send} data-testid="send-mercury-dialog">
     <h3 class="font-semibold text-base flex items-center gap-2"><i class="ph ph-bank text-lg opacity-70"></i>Send to Mercury</h3>
 
@@ -116,7 +125,7 @@
     {/if}
 
     <div class="modal-action mt-2">
-      <button type="button" class="btn btn-sm btn-ghost" onclick={() => dialog.close()}>Cancel</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick={close}>Cancel</button>
       <button type="submit" class="btn btn-sm btn-neutral" disabled={!invoice || !accountId || sending} data-testid="send-confirm">
         {sending ? 'Sending…' : 'Create invoice on Mercury'}
       </button>

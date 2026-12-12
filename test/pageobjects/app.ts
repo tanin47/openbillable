@@ -46,6 +46,7 @@ export async function addProject(name: string, client = '', rate = '') {
     if (client) await byTestId('project-client').setValue(client)
     if (rate) await byTestId('project-rate').setValue(rate)
     await byTestId('project-save').click()
+    await expect(byTestId('project-dialog')).not.toBeDisplayed()
     await expect(byTestId('view-title')).toHaveText(name)
 }
 
