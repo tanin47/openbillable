@@ -234,7 +234,7 @@ describe('Invoices', () => {
     it('edits invoice details', async () => {
         await newInvoice()
         await setField(byTestId('invoice-number'), 'ACME-7')
-        await setField(byTestId('invoice-client'), 'Acme Corp')
+        await setField(byTestId('invoice-to-name'), 'Acme Corp')
         await setField(byTestId('invoice-issue-date'), '2026-11-01')
         await setField(byTestId('invoice-due-date'), '2026-12-01')
         await expect(tab('ACME-7')).toBeDisplayed()
@@ -247,6 +247,78 @@ describe('Invoices', () => {
 
         await byTestId('new-invoice').click()
         await expect(byTestId('invoice-number')).toHaveValue('INV-0008')
+    })
+
+    it('saves from, to and PO number, and reuses the last from details', async () => {
+        await newInvoice()
+        const fields: [string, string][] = [
+            ['invoice-from-name', 'Jane Freelancer'],
+            ['invoice-from-email', 'jane@example.com'],
+            ['invoice-from-phone', '+1 555 0100'],
+            ['invoice-from-address', '1 Main St\nSpringfield'],
+            ['invoice-to-name', 'Acme Corp'],
+            ['invoice-to-email', 'ap@acme.test'],
+            ['invoice-to-phone', '+1 555 0199'],
+            ['invoice-to-address', '99 Market St\nMetropolis'],
+            ['invoice-po-number', 'PO-4521'],
+        ]
+        for (const [id, value] of fields) await setField(byTestId(id), value)
+
+        await browser.refresh()
+        await byTestId('invoice-editor').waitForDisplayed()
+        for (const [id, value] of fields) await expect(byTestId(id)).toHaveValue(value)
+
+        await byTestId('nav-invoices').click()
+        await byTestId('new-invoice').click()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0002')
+        await expect(byTestId('invoice-from-name')).toHaveValue('Jane Freelancer')
+        await expect(byTestId('invoice-from-address')).toHaveValue('1 Main St\nSpringfield')
+        await expect(byTestId('invoice-to-name')).toHaveValue('')
+        await expect(byTestId('invoice-po-number')).toHaveValue('')
+    })
+
+    it('fills from and to with deduplicated values from past invoices', async () => {
+        const createWithTo = async (name: string, email: string, issueDate: string) => {
+            await newInvoice()
+            await setField(byTestId('invoice-from-name'), 'Jane Freelancer')
+            await setField(byTestId('invoice-to-name'), name)
+            await setField(byTestId('invoice-to-email'), email)
+            await setField(byTestId('invoice-issue-date'), issueDate)
+        }
+        await createWithTo('Acme Corp', 'ap@acme.test', '2026-10-01')
+        await createWithTo('Acme Corp', 'ap@acme.test', '2026-11-01')
+        await createWithTo('Beta LLC', 'billing@beta.test', '2026-09-01')
+
+        await newInvoice()
+        await expect(byTestId('invoice-number')).toHaveValue('INV-0004')
+        await byTestId('invoice-to-past').click()
+        const options = $$('[data-testid="past-party"]')
+        await expect(options).toBeElementsArrayOfSize(2)
+        await expect(options[0]).toHaveText(expect.stringContaining('Acme Corp'))
+        await expect(options[0].$('[data-testid="past-party-source"]')).toHaveText(expect.stringContaining('INV-0002'))
+        await expect(options[0].$('[data-testid="past-party-source"]')).toHaveText(expect.stringContaining('Nov 1, 2026'))
+        await expect(options[1]).toHaveText(expect.stringContaining('Beta LLC'))
+        await expect(options[1].$('[data-testid="past-party-source"]')).toHaveText(expect.stringContaining('INV-0003'))
+
+        await options[1].click()
+        await expect(byTestId('past-parties')).not.toBeExisting()
+        await expect(byTestId('invoice-to-name')).toHaveValue('Beta LLC')
+        await expect(byTestId('invoice-to-email')).toHaveValue('billing@beta.test')
+
+        await browser.refresh()
+        await byTestId('invoice-editor').waitForDisplayed()
+        await expect(byTestId('invoice-to-name')).toHaveValue('Beta LLC')
+
+        await byTestId('invoice-from-past').click()
+        await expect($$('[data-testid="past-party"]')).toBeElementsArrayOfSize(1)
+        await byTestId('invoice-notes').click()
+        await expect(byTestId('past-parties')).not.toBeExisting()
+    })
+
+    it('shows no past values on the first invoice', async () => {
+        await newInvoice()
+        await byTestId('invoice-to-past').click()
+        await expect(byTestId('no-past-parties')).toBeDisplayed()
     })
 
     it('deletes an invoice and frees its tasks', async () => {

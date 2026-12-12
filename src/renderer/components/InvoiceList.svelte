@@ -37,7 +37,7 @@
             onclick={() => app.show({ kind: 'invoice', invoiceId: invoice.id })}
           >
             <td class="font-medium">{invoice.number}</td>
-            <td class={['truncate max-w-48', !invoice.client && 'opacity-40']}>{invoice.client || '—'}</td>
+            <td class={['truncate max-w-48', !invoice.toName && 'opacity-40']}>{invoice.toName || '—'}</td>
             <td class="opacity-70 whitespace-nowrap">{formatCalendarDate(invoice.issueDate)}</td>
             <td class="opacity-70 whitespace-nowrap">{invoice.dueDate ? formatCalendarDate(invoice.dueDate) : '—'}</td>
             <td class="text-right tabular-nums opacity-70">{invoice.itemCount}</td>

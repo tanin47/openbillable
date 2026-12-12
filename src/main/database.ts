@@ -81,6 +81,17 @@ const migrations = [
   UPDATE invoice_items SET unit_price_micros = unit_price_cents * 10000;
   ALTER TABLE invoice_items DROP COLUMN unit_price_cents;
   `,
+  `
+  ALTER TABLE invoices RENAME COLUMN client TO to_name;
+  ALTER TABLE invoices ADD COLUMN to_email TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN to_address TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN to_phone TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN from_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN from_email TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN from_address TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN from_phone TEXT NOT NULL DEFAULT '';
+  ALTER TABLE invoices ADD COLUMN po_number TEXT NOT NULL DEFAULT '';
+  `,
 ]
 
 export function transaction<T>(db: DatabaseSync, fn: () => T): T {
