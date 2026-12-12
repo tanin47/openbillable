@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import './assets/phosphor/regular/style.css'
   import './app.css'
   import { app } from './state.svelte'
@@ -34,14 +35,38 @@
 
   void app.refresh()
 
+  $effect(() => {
+    const view = app.view
+    const taskId = app.selectedTaskId
+    untrack(() => app.recordLocation(view, taskId))
+  })
+
+  const mac = window.openbillable.platform === 'darwin'
+
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === 'Escape' && app.selectedTaskId && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+    const editing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement
+    if (mac ? e.metaKey && !e.altKey && !e.ctrlKey && !e.shiftKey : e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && !editing) {
+      const back = mac ? e.key === '[' : e.key === 'ArrowLeft'
+      const forward = mac ? e.key === ']' : e.key === 'ArrowRight'
+      if (back || forward) {
+        e.preventDefault()
+        if (back) app.goBack()
+        else app.goForward()
+        return
+      }
+    }
+    if (e.key === 'Escape' && app.selectedTaskId && !editing) {
       app.select(null)
     }
   }
+
+  function onmouseup(e: MouseEvent) {
+    if (e.button === 3) app.goBack()
+    if (e.button === 4) app.goForward()
+  }
 </script>
 
-<svelte:window {onkeydown} bind:innerWidth={windowWidth} />
+<svelte:window {onkeydown} {onmouseup} bind:innerWidth={windowWidth} />
 
 <div class="h-screen flex flex-col bg-base-100 text-base-content text-sm">
   <div class="flex flex-1 min-h-0">
