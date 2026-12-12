@@ -15,6 +15,7 @@ Your data lives in a local SQLite database on your machine. There's no account t
 - **Away detection**: when you step away from your computer with a timer running, OpenBillable asks what to do with the idle time when you come back.
 - **Invoicing**: turn completed tasks into invoices with from, to and PO number fields, reusing values from past invoices. A task can be split across several invoices.
 - **PDF invoices**: export invoices as PDFs, with an optional logo.
+- **Backups**: back up your data every 30 minutes while you work to a folder you choose, such as one synced by Google Drive, Dropbox, OneDrive or iCloud Drive. The latest 100 copies are kept, and any of them can be restored from Settings.
 - **Mercury**: send invoices through [Mercury](https://mercury.com) with your own API key. The key is encrypted with your operating system's keychain.
 
 More integrations, such as Stripe, and syncing through your own cloud storage are planned.
