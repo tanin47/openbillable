@@ -63,7 +63,8 @@ export function renderInvoiceHtml(invoice: Invoice, items: InvoiceItem[]): strin
   .items .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .total { display: flex; justify-content: flex-end; gap: 24pt; padding: 10pt 8pt; font-size: 12pt; font-weight: 600; break-inside: avoid; }
   .total span:first-child { color: #6e7781; font-weight: 400; }
-  .notes { margin-top: 24pt; color: #424a53; break-inside: avoid; }
+  .notes-section { margin-top: 24pt; break-inside: avoid; }
+  .notes { color: #424a53; }
 </style>
 </head>
 <body>
@@ -83,7 +84,7 @@ export function renderInvoiceHtml(invoice: Invoice, items: InvoiceItem[]): strin
     <tbody>${rows}</tbody>
   </table>
   <div class="total"><span>Total</span><span>${formatMoney(total)}</span></div>
-  ${invoice.notes.trim() ? `<div class="notes">${escape(invoice.notes.trim())}</div>` : ''}
+  ${invoice.notes.trim() ? `<div class="notes-section"><div class="label">Notes</div><div class="notes">${escape(invoice.notes.trim())}</div></div>` : ''}
 </body>
 </html>`
 }

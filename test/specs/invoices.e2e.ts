@@ -375,6 +375,8 @@ describe('Invoices', () => {
         await setField(byTestId('invoice-po-number'), 'PO-4521')
         await byTestId('add-item').click()
         await setField(item(0, 'item-description'), 'Consulting')
+        await byTestId('invoice-notes').click()
+        await setField(byTestId('invoice-notes'), 'Thank you for your business')
         await byTestId('invoice-pdf').click()
 
         await browser.waitUntil(() => fs.existsSync(file) && fs.statSync(file).size > 0, { timeoutMsg: 'PDF was not written' })
