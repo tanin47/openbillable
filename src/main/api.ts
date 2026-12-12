@@ -5,7 +5,9 @@ import type {
   InvoiceItem,
   InvoiceItemPatch,
   InvoicePatch,
+  InvoiceSide,
   InvoiceSummary,
+  PastInvoiceParty,
   Project,
   ProjectInput,
   RunningEntry,
@@ -121,7 +123,7 @@ export function createApi(db: DatabaseSync) {
         weekStart,
       )
       const invoices = all<InvoiceSummary>(
-        `SELECT i.id, i.number, i.client, i.issue_date AS issueDate, i.due_date AS dueDate,
+        `SELECT i.id, i.number, i.to_name AS toName, i.issue_date AS issueDate, i.due_date AS dueDate,
            COALESCE(SUM(ROUND(ii.quantity * ii.unit_price_micros)), 0) AS totalMicros,
            COUNT(ii.id) AS itemCount
          FROM invoices i LEFT JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.deleted_at IS NULL
@@ -288,20 +290,58 @@ export function createApi(db: DatabaseSync) {
     createInvoice(issueDate: string, dueDate: string | null): string {
       const id = uuidv7()
       const now = Date.now()
+      const from = get<{ name: string; email: string; address: string; phone: string }>(
+        `SELECT from_name AS name, from_email AS email, from_address AS address, from_phone AS phone FROM invoices
+         WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+      )
       run(
-        'INSERT INTO invoices (id, number, issue_date, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        id, nextInvoiceNumber(), validateDate(issueDate, 'Issue date')!, validateDate(dueDate, 'Due date'), now, now,
+        `INSERT INTO invoices (id, number, issue_date, due_date, from_name, from_email, from_address, from_phone, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, nextInvoiceNumber(), validateDate(issueDate, 'Issue date')!, validateDate(dueDate, 'Due date'),
+        from?.name ?? '', from?.email ?? '', from?.address ?? '', from?.phone ?? '', now, now,
       )
       return id
     },
 
+    listPastInvoiceParties(side: InvoiceSide, excludeInvoiceId: string): PastInvoiceParty[] {
+      if (side !== 'from' && side !== 'to') throw new Error('Invalid side')
+      const columns = `${side}_name, ${side}_email, ${side}_address, ${side}_phone`
+      return all<{ name: string; email: string; address: string; phone: string; invoiceNumber: string; issueDate: string }>(
+        `SELECT name, email, address, phone, invoiceNumber, issueDate FROM (
+           SELECT ${side}_name AS name, ${side}_email AS email, ${side}_address AS address, ${side}_phone AS phone,
+             number AS invoiceNumber, issue_date AS issueDate,
+             ROW_NUMBER() OVER (PARTITION BY ${columns} ORDER BY issue_date DESC, created_at DESC) AS rank
+           FROM invoices
+           WHERE deleted_at IS NULL AND id != ? AND ${side}_name || ${side}_email || ${side}_address || ${side}_phone != ''
+         ) WHERE rank = 1 ORDER BY issueDate DESC, invoiceNumber DESC`,
+        excludeInvoiceId,
+      ).map(({ invoiceNumber, issueDate, ...party }) => ({ party, invoiceNumber, issueDate }))
+    },
+
     getInvoice(id: string): { invoice: Invoice; items: InvoiceItem[] } {
-      const invoice = get<Invoice>(
-        `SELECT id, number, client, issue_date AS issueDate, due_date AS dueDate, notes FROM invoices
-         WHERE id = ? AND deleted_at IS NULL`,
+      const row = get<Record<string, string | null>>(
+        `SELECT id, number, po_number AS poNumber, issue_date AS issueDate, due_date AS dueDate, notes,
+           from_name, from_email, from_address, from_phone, to_name, to_email, to_address, to_phone
+         FROM invoices WHERE id = ? AND deleted_at IS NULL`,
         id,
       )
-      if (!invoice) throw new Error('Invoice not found')
+      if (!row) throw new Error('Invoice not found')
+      const party = (side: 'from' | 'to') => ({
+        name: row[`${side}_name`]!,
+        email: row[`${side}_email`]!,
+        address: row[`${side}_address`]!,
+        phone: row[`${side}_phone`]!,
+      })
+      const invoice: Invoice = {
+        id: row.id!,
+        number: row.number!,
+        poNumber: row.poNumber!,
+        from: party('from'),
+        to: party('to'),
+        issueDate: row.issueDate!,
+        dueDate: row.dueDate,
+        notes: row.notes!,
+      }
       const items = all<InvoiceItem>(
         `SELECT id, invoice_id AS invoiceId, task_id AS taskId, description, quantity, unit_price_micros AS unitPriceMicros
          FROM invoice_items WHERE invoice_id = ? AND deleted_at IS NULL ORDER BY position, id`,
@@ -318,9 +358,17 @@ export function createApi(db: DatabaseSync) {
         sets.push('number = ?')
         params.push(requireText(patch.number, 'Invoice number'))
       }
-      if (patch.client !== undefined) {
-        sets.push('client = ?')
-        params.push(patch.client.trim())
+      if (patch.poNumber !== undefined) {
+        sets.push('po_number = ?')
+        params.push(patch.poNumber.trim())
+      }
+      for (const side of ['from', 'to'] as const) {
+        for (const field of ['name', 'email', 'address', 'phone'] as const) {
+          const value = patch[side]?.[field]
+          if (value === undefined) continue
+          sets.push(`${side}_${field} = ?`)
+          params.push(value.trim())
+        }
       }
       if (patch.issueDate !== undefined) {
         sets.push('issue_date = ?')

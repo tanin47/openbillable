@@ -41,17 +41,34 @@ export interface RunningEntry {
 export interface InvoiceSummary {
   id: string
   number: string
-  client: string
+  toName: string
   issueDate: string
   dueDate: string | null
   totalMicros: number
   itemCount: number
 }
 
+export interface InvoiceParty {
+  name: string
+  email: string
+  address: string
+  phone: string
+}
+
+export type InvoiceSide = 'from' | 'to'
+
+export interface PastInvoiceParty {
+  party: InvoiceParty
+  invoiceNumber: string
+  issueDate: string
+}
+
 export interface Invoice {
   id: string
   number: string
-  client: string
+  poNumber: string
+  from: InvoiceParty
+  to: InvoiceParty
   issueDate: string
   dueDate: string | null
   notes: string
@@ -68,7 +85,9 @@ export interface InvoiceItem {
 
 export interface InvoicePatch {
   number?: string
-  client?: string
+  poNumber?: string
+  from?: Partial<InvoiceParty>
+  to?: Partial<InvoiceParty>
   issueDate?: string
   dueDate?: string | null
   notes?: string
