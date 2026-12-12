@@ -2,7 +2,7 @@
   import type { Invoice, InvoiceItem } from '../../shared/types'
   import { api } from '../api'
   import { app } from '../state.svelte'
-  import { formatMoney, lineAmountCents } from '../format'
+  import { formatMoney, lineAmountMicros } from '../format'
   import InvoiceItemRow from './InvoiceItemRow.svelte'
   import TaskPicker from './TaskPicker.svelte'
 
@@ -16,7 +16,7 @@
   let picking = $state(false)
   let confirmingDelete = $state(false)
 
-  const totalCents = $derived(items.reduce((sum, i) => sum + lineAmountCents(i.quantity, i.unitPriceCents), 0))
+  const totalMicros = $derived(items.reduce((sum, i) => sum + lineAmountMicros(i.quantity, i.unitPriceMicros), 0))
 
   $effect(() => {
     void app.version
@@ -58,7 +58,7 @@
       />
       <div class="ml-auto text-right text-xs opacity-60 shrink-0">
         Total
-        <div class="text-base font-semibold tabular-nums opacity-100" data-testid="invoice-total">{formatMoney(totalCents)}</div>
+        <div class="text-base font-semibold tabular-nums opacity-100" data-testid="invoice-total">{formatMoney(totalMicros)}</div>
       </div>
     </div>
 
@@ -117,7 +117,7 @@
         <tfoot>
           <tr class="text-sm">
             <td colspan="3" class="text-right font-normal opacity-70">Total</td>
-            <td class="text-right tabular-nums font-semibold text-base-content">{formatMoney(totalCents)}</td>
+            <td class="text-right tabular-nums font-semibold text-base-content">{formatMoney(totalMicros)}</td>
             <td></td>
           </tr>
         </tfoot>

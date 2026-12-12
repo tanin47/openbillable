@@ -2,14 +2,14 @@
   import { app } from '../state.svelte'
   import { formatCalendarDate, formatMoney } from '../format'
 
-  const totalCents = $derived(app.invoices.reduce((sum, i) => sum + i.totalCents, 0))
+  const totalMicros = $derived(app.invoices.reduce((sum, i) => sum + i.totalMicros, 0))
 </script>
 
 <div class="px-6 py-5 max-w-4xl">
   <div class="flex items-center gap-3">
     <h1 class="text-xl font-semibold" data-testid="view-title">Invoices</h1>
     {#if app.invoices.length}
-      <span class="text-xs opacity-50">{app.invoices.length} · {formatMoney(totalCents)}</span>
+      <span class="text-xs opacity-50">{app.invoices.length} · {formatMoney(totalMicros)}</span>
     {/if}
     <button class="btn btn-sm ml-auto" data-testid="new-invoice" onclick={() => app.createInvoice()}>
       <i class="ph ph-plus text-base"></i>New invoice
@@ -41,7 +41,7 @@
             <td class="opacity-70 whitespace-nowrap">{formatCalendarDate(invoice.issueDate)}</td>
             <td class="opacity-70 whitespace-nowrap">{invoice.dueDate ? formatCalendarDate(invoice.dueDate) : '—'}</td>
             <td class="text-right tabular-nums opacity-70">{invoice.itemCount}</td>
-            <td class="text-right tabular-nums font-medium" data-testid="invoice-row-total">{formatMoney(invoice.totalCents)}</td>
+            <td class="text-right tabular-nums font-medium" data-testid="invoice-row-total">{formatMoney(invoice.totalMicros)}</td>
           </tr>
         {/each}
       </tbody>
