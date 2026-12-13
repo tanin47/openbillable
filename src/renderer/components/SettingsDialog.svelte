@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { api } from '../api'
+  import { COMING_SOON_PROVIDERS } from '../providers'
   import { app, errorMessage } from '../state.svelte'
 
   let dialog: HTMLDialogElement
@@ -128,10 +129,14 @@
       {/if}
     </section>
 
-    <section class="flex items-center gap-2 opacity-50">
-      <i class="ph ph-credit-card text-base"></i>
-      <span class="font-medium">Stripe</span>
-      <span class="text-xs ml-auto">Coming soon</span>
+    <section class="flex flex-col gap-2 opacity-50" data-testid="coming-soon">
+      {#each COMING_SOON_PROVIDERS as provider (provider.id)}
+        <div class="flex items-center gap-2">
+          <i class="ph ph-receipt text-base"></i>
+          <span class="font-medium">{provider.name}</span>
+          <span class="text-xs ml-auto">Coming soon</span>
+        </div>
+      {/each}
     </section>
 
     <div class="modal-action mt-0">

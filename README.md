@@ -17,7 +17,7 @@ Your data lives in a local SQLite database on your machine. There's no account t
 - **PDF invoices**: export invoices as PDFs, with an optional logo.
 - **Mercury**: send invoices through [Mercury](https://mercury.com) with your own API key. The key is encrypted with your operating system's keychain.
 
-More integrations, such as Stripe, and syncing through your own cloud storage are planned.
+More integrations, such as FreshBooks, QuickBooks Online, Xero, Zoho Invoice and Wave, and syncing through your own cloud storage are planned.
 
 ## Download
 

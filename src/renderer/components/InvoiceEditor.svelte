@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Invoice, InvoiceItem, InvoiceParty, InvoiceSender, InvoiceSide, PastInvoiceParty } from '../../shared/types'
   import { api } from '../api'
+  import { COMING_SOON_PROVIDERS } from '../providers'
   import { app } from '../state.svelte'
   import { formatCalendarDate, formatMoney, lineAmountMicros } from '../format'
   import InvoiceItemRow from './InvoiceItemRow.svelte'
@@ -23,12 +24,14 @@
   let sendMenuOpen = $state(false)
   let logoInput = $state<HTMLInputElement>()
 
-  const PROVIDERS = [
-    { id: 'mercury', name: 'Mercury', icon: 'ph-bank', comingSoon: false },
-    { id: 'stripe', name: 'Stripe', icon: 'ph-credit-card', comingSoon: true },
-  ] as const
+  const PROVIDERS = [{ id: 'mercury', name: 'Mercury', icon: 'ph-bank' }] as const
 
   const lastSend = $derived(invoice?.sends.at(-1) ?? null)
+  const lastSendUrl = $derived(
+    lastSend?.provider === 'mercury'
+      ? `https://${app.integrations?.mercury.sandbox ? 'sandbox' : 'app'}.mercury.com/invoicing?id=${encodeURIComponent(lastSend.externalId)}`
+      : null,
+  )
 
   const totalMicros = $derived(items.reduce((sum, i) => sum + lineAmountMicros(i.quantity, i.unitPriceMicros), 0))
 
@@ -119,7 +122,6 @@
   }
 
   function sendTo(provider: (typeof PROVIDERS)[number]) {
-    if (provider.comingSoon) return
     sendMenuOpen = false
     void app.sendInvoiceTo(invoiceId, provider.id)
   }
@@ -240,11 +242,18 @@
         onkeydown={blurOnEnter}
       />
       {#if lastSend}
-        <span class="ml-auto text-xs opacity-60 flex items-center gap-1" data-testid="invoice-sent">
+        <svelte:element
+          this={lastSendUrl ? 'a' : 'span'}
+          href={lastSendUrl}
+          target={lastSendUrl ? '_blank' : undefined}
+          class={['ml-auto text-xs opacity-60 flex items-center gap-1', lastSendUrl && 'link link-hover hover:opacity-100']}
+          data-testid="invoice-sent"
+        >
           <i class="ph ph-check-circle text-sm"></i>Sent to {PROVIDERS.find((p) => p.id === lastSend.provider)?.name} on {new Date(
             lastSend.sentAt,
           ).toLocaleDateString()}
-        </span>
+          {#if lastSendUrl}<i class="ph ph-arrow-square-out text-sm"></i>{/if}
+        </svelte:element>
       {/if}
       <button class={['btn btn-ghost btn-sm', !lastSend && 'ml-auto']} data-testid="invoice-pdf" disabled={exporting} onclick={exportPdf}>
         <i class="ph ph-file-pdf text-base"></i>{exporting ? 'Generating…' : 'Download PDF'}
@@ -255,19 +264,24 @@
         </button>
         {#if sendMenuOpen}
           <div
-            class="absolute right-0 top-full mt-1 z-20 w-48 rounded-lg border border-base-content/10 bg-base-200 shadow-lg p-1"
+            class="absolute right-0 top-full mt-1 z-20 w-64 rounded-lg border border-base-content/10 bg-base-200 shadow-lg p-1"
             data-testid="send-menu"
           >
             {#each PROVIDERS as provider (provider.id)}
               <button
-                class={['w-full text-left rounded-md px-2 py-1.5 flex items-center gap-2', provider.comingSoon ? 'opacity-40 cursor-default' : 'hover:bg-base-300']}
+                class="w-full text-left rounded-md px-2 py-1.5 flex items-center gap-2 hover:bg-base-300"
                 data-testid={`send-${provider.id}`}
-                disabled={provider.comingSoon}
                 onclick={() => sendTo(provider)}
               >
                 <i class="ph {provider.icon} text-base opacity-70"></i>
                 <span class="flex-1">{provider.name}</span>
-                {#if provider.comingSoon}<span class="text-xs">Coming soon</span>{/if}
+              </button>
+            {/each}
+            {#each COMING_SOON_PROVIDERS as provider (provider.id)}
+              <button class="w-full text-left rounded-md px-2 py-1.5 flex items-center gap-2 opacity-40 cursor-default" data-testid={`send-${provider.id}`} disabled>
+                <i class="ph ph-receipt text-base opacity-70"></i>
+                <span class="flex-1">{provider.name}</span>
+                <span class="text-xs whitespace-nowrap">Coming soon</span>
               </button>
             {/each}
           </div>

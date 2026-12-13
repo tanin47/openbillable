@@ -79,7 +79,7 @@ export interface Invoice {
   sends: InvoiceSend[]
 }
 
-export type InvoiceProvider = 'mercury' | 'stripe'
+export type InvoiceProvider = 'mercury'
 
 export interface InvoiceSend {
   provider: InvoiceProvider

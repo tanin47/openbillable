@@ -65,12 +65,21 @@ async function openSendDialog() {
 describe('Mercury', () => {
     beforeEach(resetApp)
 
-    it('offers Mercury and Stripe and asks to set up Mercury first', async () => {
+    it('offers Mercury, lists the integrations coming soon and asks to set up Mercury first', async () => {
         await newInvoice('Acme Corp', 'billing@acme.test')
         await byTestId('invoice-send').click()
         await expect(byTestId('send-menu')).toBeDisplayed()
-        await expect(byTestId('send-stripe')).toBeDisabled()
-        await expect(byTestId('send-stripe')).toHaveText(expect.stringContaining('Coming soon'))
+        await expect(byTestId('send-stripe')).not.toBeExisting()
+        const menu = await byTestId('send-menu').$$('button').map((b) => b.getText())
+        expect(menu).toEqual([
+            'Mercury',
+            'FreshBooks\nComing soon',
+            'QuickBooks Online\nComing soon',
+            'Xero\nComing soon',
+            'Zoho Invoice\nComing soon',
+            'Wave\nComing soon',
+        ])
+        await expect(byTestId('send-xero')).toBeDisabled()
 
         await byTestId('send-mercury').click()
         await byTestId('setup-required-dialog').waitForDisplayed()
@@ -139,6 +148,7 @@ describe('Mercury', () => {
 
         await expect(byTestId('send-mercury-dialog')).not.toBeDisplayed()
         await expect(byTestId('invoice-sent')).toHaveText(expect.stringContaining('Sent to Mercury'))
+        await expect(byTestId('invoice-sent')).toHaveAttribute('href', 'https://app.mercury.com/invoicing?id=mercury-INV-0001')
 
         const state = await mercuryState()
         expect(state.requests.every((r) => r.authorization === 'Bearer secret-token:mercury_production_wxyz9876')).toBe(true)
@@ -171,6 +181,28 @@ describe('Mercury', () => {
 
         await openSendDialog()
         await expect(byTestId('send-previous')).toBeDisplayed()
+    })
+
+    it('links to the invoice on Mercury sandbox', async () => {
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
+        await byTestId('mercury-sandbox').click()
+        await byTestId('settings-save').click()
+        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await newInvoice('Acme Corp', 'billing@acme.test')
+        await openSendDialog()
+        await byTestId('send-confirm').click()
+
+        await expect(byTestId('send-mercury-dialog')).not.toBeDisplayed()
+        await expect(byTestId('invoice-sent')).toHaveAttribute('href', 'https://sandbox.mercury.com/invoicing?id=mercury-INV-0001')
+        await expect(byTestId('invoice-sent')).toHaveAttribute('target', '_blank')
+
+        const openExternal = await browser.electron.mock('shell', 'openExternal')
+        await byTestId('invoice-sent').click()
+        await browser.waitUntil(async () => (await openExternal.update()).mock.calls.length > 0)
+        expect(openExternal.mock.calls).toEqual([['https://sandbox.mercury.com/invoicing?id=mercury-INV-0001']])
+        expect((await browser.getWindowHandles()).length).toBe(1)
+        await openExternal.mockRestore()
     })
 
     it('shows what is missing and errors from Mercury', async () => {
