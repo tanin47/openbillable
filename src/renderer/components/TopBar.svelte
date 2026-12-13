@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, viewKey, type View } from '../state.svelte'
+  import { app, DATE_VIEWS, viewKey, type View } from '../state.svelte'
 
   let { sidebarCollapsed, onexpand }: { sidebarCollapsed: boolean; onexpand: () => void } = $props()
 
@@ -10,6 +10,10 @@
     if (view.kind === 'all') return { text: 'All tasks', icon: 'ph-list-checks', color: null }
     if (view.kind === 'invoices') return { text: 'Invoices', icon: 'ph-receipt', color: null }
     if (view.kind === 'invoice') return { text: app.invoice(view.invoiceId)?.number ?? '', icon: 'ph-file-text', color: null }
+    if (view.kind !== 'project') {
+      const dateView = DATE_VIEWS.find((d) => d.kind === view.kind)
+      return { text: dateView?.label ?? '', icon: dateView?.icon ?? null, color: null }
+    }
     const p = app.project(view.projectId)
     return { text: p?.name ?? '', icon: null, color: p?.color ?? null }
   }

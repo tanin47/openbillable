@@ -1,19 +1,26 @@
 <script lang="ts">
-  import { app } from '../state.svelte'
-  import { formatHours, formatRate } from '../format'
+  import { app, DATE_VIEWS, dateViewRange } from '../state.svelte'
+  import { formatCalendarDate, formatHours, formatRate } from '../format'
   import TaskRow from './TaskRow.svelte'
   let title = $state('')
   let showDone = $state(false)
 
   const project = $derived(app.viewProject)
-  const heading = $derived(project?.name ?? (app.view?.kind === 'inbox' ? 'Inbox' : 'All tasks'))
+  const dateView = $derived(DATE_VIEWS.find((d) => d.kind === app.view?.kind) ?? null)
+  const heading = $derived(project?.name ?? dateView?.label ?? (app.view?.kind === 'inbox' ? 'Inbox' : 'All tasks'))
   const meta = $derived.by(() => {
+    if (dateView) {
+      const { from, to } = dateViewRange(dateView.kind, app.now)
+      return from === to ? formatCalendarDate(from) : `${formatCalendarDate(from)} – ${formatCalendarDate(to)}`
+    }
     if (!project) return app.view?.kind === 'inbox' ? 'Tasks without a project' : ''
     return [project.client, project.hourlyRateCents != null ? formatRate(project.hourlyRateCents) : ''].filter(Boolean).join(' · ')
   })
   const openTasks = $derived(app.viewTasks.filter((t) => !t.doneAt))
   const doneTasks = $derived(app.viewTasks.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!))
-  const placeholder = $derived(project ? `Add a task to ${project.name}…` : 'Add a task…')
+  const placeholder = $derived(
+    project ? `Add a task to ${project.name}…` : dateView ? `Add a task due ${dateView.kind === 'tomorrow' ? 'tomorrow' : 'today'}…` : 'Add a task…',
+  )
 
   async function add(e: SubmitEvent) {
     e.preventDefault()

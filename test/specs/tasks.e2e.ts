@@ -1,5 +1,5 @@
 import { $$, browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, deleteProjectInDialog, openTask, resetApp, runningRows, setInput, taskRow, todayAt } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, deleteProjectInDialog, openDialog, openTask, resetApp, runningRows, setInput, taskRow, todayAt } from '../pageobjects/app.ts'
 
 describe('Tasks and projects', () => {
     beforeEach(resetApp)
@@ -66,6 +66,18 @@ describe('Tasks and projects', () => {
 
         await byTestId('toggle-done').click()
         await expect(byTestId('done-tasks')).toHaveText(expect.stringContaining('Reply to accountant'))
+    })
+
+    it('offers 24 project colors and saves the chosen one', async () => {
+        await addProject('Acme Website')
+        await openDialog('edit-project', 'project-dialog')
+        await expect(byTestId('project-colors').$$('button')).toBeElementsArrayOfSize(24)
+        await byTestId('project-colors').$('button[title="#db2777"]').click()
+        await byTestId('project-save').click()
+        await expect(byTestId('project-dialog')).not.toBeDisplayed()
+
+        await openDialog('edit-project', 'project-dialog')
+        await expect(byTestId('project-colors').$('button[title="#db2777"]')).toHaveElementClass('ring-2')
     })
 
     it('deleting a project moves its tasks to the Inbox', async () => {

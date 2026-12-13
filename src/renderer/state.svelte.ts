@@ -20,6 +20,9 @@ import { startOfWeek, toDateInput } from './format'
 export type View =
   | { kind: 'inbox' }
   | { kind: 'all' }
+  | { kind: 'today' }
+  | { kind: 'tomorrow' }
+  | { kind: 'next7' }
   | { kind: 'project'; projectId: string }
   | { kind: 'invoices' }
   | { kind: 'invoice'; invoiceId: string }
@@ -28,6 +31,33 @@ export const viewKey = (view: View): string =>
   view.kind === 'project' ? `project:${view.projectId}` : view.kind === 'invoice' ? `invoice:${view.invoiceId}` : view.kind
 
 export const sameView = (a: View | null, b: View | null): boolean => !!a && !!b && viewKey(a) === viewKey(b)
+
+export type DateViewKind = 'today' | 'tomorrow' | 'next7'
+
+export const DATE_VIEWS: { kind: DateViewKind; label: string; icon: string }[] = [
+  { kind: 'today', label: 'Today', icon: 'ph-sun' },
+  { kind: 'tomorrow', label: 'Tomorrow', icon: 'ph-sun-horizon' },
+  { kind: 'next7', label: 'Next 7 days', icon: 'ph-calendar-dots' },
+]
+
+const isDateView = (view: View): view is { kind: DateViewKind } => DATE_VIEWS.some((d) => d.kind === view.kind)
+
+function addDays(ms: number, days: number): string {
+  const d = new Date(ms)
+  return toDateInput(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime())
+}
+
+export function dateViewRange(kind: DateViewKind, now: number): { from: string; to: string } {
+  if (kind === 'today') return { from: addDays(now, 0), to: addDays(now, 0) }
+  if (kind === 'tomorrow') return { from: addDays(now, 1), to: addDays(now, 1) }
+  return { from: addDays(now, 0), to: addDays(now, 6) }
+}
+
+function overlaps(task: Task, range: { from: string; to: string }): boolean {
+  const start = task.startDate ?? task.dueDate
+  const end = task.dueDate ?? task.startDate
+  return !!start && !!end && start <= range.to && end >= range.from
+}
 
 const TABS_KEY = 'tabs'
 const HISTORY_LIMIT = 100
@@ -45,7 +75,32 @@ function loadTabs(): { tabs: View[]; active: number } {
 export const errorMessage = (e: unknown): string =>
   e instanceof Error ? e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '') : String(e)
 
-export const PROJECT_COLORS = ['#b387fa', '#5fb3f5', '#fd6f9c', '#3ec28f', '#f5c25f', '#f87272', '#7dd3c0', '#9fb9d0']
+export const PROJECT_COLORS = [
+  '#b387fa',
+  '#5fb3f5',
+  '#fd6f9c',
+  '#3ec28f',
+  '#f5c25f',
+  '#f87272',
+  '#7dd3c0',
+  '#9fb9d0',
+  '#fb923c',
+  '#a3e635',
+  '#818cf8',
+  '#e879f9',
+  '#22d3ee',
+  '#c08457',
+  '#fda4af',
+  '#3b82f6',
+  '#b5b86a',
+  '#e4e4e7',
+  '#14b8a6',
+  '#be123c',
+  '#7c3aed',
+  '#0369a1',
+  '#4d7c0f',
+  '#db2777',
+]
 
 class AppState {
   projects = $state<Project[]>([])
@@ -103,7 +158,17 @@ class AppState {
     if (view.kind === 'inbox') return this.tasks.filter((t) => !t.projectId)
     if (view.kind === 'project') return this.tasks.filter((t) => t.projectId === view.projectId)
     if (view.kind === 'all') return this.tasks
+    if (isDateView(view)) return this.dateViewTasks(view.kind)
     return []
+  }
+
+  dateViewTasks(kind: DateViewKind): Task[] {
+    const range = dateViewRange(kind, this.now)
+    return this.tasks.filter((t) => overlaps(t, range))
+  }
+
+  dateViewCount(kind: DateViewKind): number {
+    return this.dateViewTasks(kind).filter((t) => !t.doneAt).length
   }
 
   invoice(id: string | null): InvoiceSummary | null {
@@ -115,6 +180,7 @@ class AppState {
     if (!task) return false
     if (view.kind === 'project') return task.projectId === view.projectId
     if (view.kind === 'inbox') return !task.projectId
+    if (isDateView(view)) return overlaps(task, dateViewRange(view.kind, this.now))
     return false
   }
 
@@ -308,8 +374,14 @@ class AppState {
   }
 
   createTask(title: string) {
-    const projectId = this.view?.kind === 'project' ? this.view.projectId : null
-    return this.mutate(() => api.createTask(title, projectId))
+    const view = this.view
+    const projectId = view?.kind === 'project' ? view.projectId : null
+    const dueDate = view && isDateView(view) ? dateViewRange(view.kind, this.now).from : null
+    return this.mutate(async () => {
+      const id = await api.createTask(title, projectId)
+      if (dueDate) await api.updateTask(id, { dueDate })
+      return id
+    })
   }
 
   updateTask(id: string, patch: TaskPatch) {

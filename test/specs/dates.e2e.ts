@@ -1,5 +1,5 @@
 import { browser, expect } from '@wdio/globals'
-import { addTask, byTestId, openTask, resetApp, setInput, taskRow } from '../pageobjects/app.ts'
+import { addTask, byTestId, openTask, resetApp, setInput, tab, taskRow } from '../pageobjects/app.ts'
 
 function day(offset: number): string {
     const d = new Date()
@@ -137,5 +137,61 @@ describe('Task dates', () => {
             'ok',
             "Start date can't be after the due date",
         ])
+    })
+})
+
+describe('Date views', () => {
+    beforeEach(resetApp)
+
+    async function datedTask(title: string, due: string, start?: string) {
+        await addTask(title)
+        await openTask(title)
+        await setInput('detail-due-date', due)
+        if (start) {
+            await byTestId('add-start-date').click()
+            await setInput('detail-start-date', start)
+        }
+        await expect(rowDate(title)).toBeDisplayed()
+    }
+
+    const openTitles = () =>
+        browser.execute(() =>
+            [...document.querySelectorAll('[data-testid="open-tasks"] [data-testid="task-row"]')].map((r) => r.getAttribute('data-task-title')),
+        )
+
+    it('shows tasks whose dates overlap today, tomorrow and the next 7 days', async () => {
+        await datedTask('Due today', day(0))
+        await datedTask('Due tomorrow', day(1))
+        await datedTask('Started earlier', day(0), day(-2))
+        await datedTask('Later this week', day(10), day(3))
+        await datedTask('Due in a week', day(7))
+        await datedTask('Overdue', day(-1))
+        await addTask('No date')
+
+        await expect(byTestId('nav-today')).toHaveText(expect.stringContaining('2'))
+        await expect(byTestId('nav-tomorrow')).toHaveText(expect.stringContaining('1'))
+        await expect(byTestId('nav-next7')).toHaveText(expect.stringContaining('4'))
+
+        await byTestId('nav-today').click()
+        await expect(byTestId('view-title')).toHaveText('Today')
+        await expect(tab('Today')).toHaveAttribute('data-active', 'true')
+        expect((await openTitles()).sort()).toEqual(['Due today', 'Started earlier'])
+
+        await byTestId('nav-tomorrow').click()
+        expect(await openTitles()).toEqual(['Due tomorrow'])
+
+        await byTestId('nav-next7').click()
+        expect((await openTitles()).sort()).toEqual(['Due today', 'Due tomorrow', 'Later this week', 'Started earlier'])
+    })
+
+    it('adds a task due on the day of the view', async () => {
+        await byTestId('nav-tomorrow').click()
+        await addTask('Planned for tomorrow')
+        await expect(rowDate('Planned for tomorrow')).toHaveText('Tomorrow')
+
+        await byTestId('nav-today').click()
+        await expect(taskRow('Planned for tomorrow')).not.toBeExisting()
+        await addTask('Planned for today')
+        await expect(rowDate('Planned for today')).toHaveText('Today')
     })
 })

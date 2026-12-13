@@ -69,7 +69,7 @@
     </label>
     <div class="flex flex-col gap-1 text-xs opacity-80">
       Color
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2" data-testid="project-colors">
         {#each PROJECT_COLORS as c (c)}
           <button
             type="button"
