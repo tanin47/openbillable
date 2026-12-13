@@ -5,7 +5,7 @@ import { startAnalytics, type Track, type TrackedEvent, trackHandlers } from './
 import { createApi } from './api'
 import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
-import { createIntegrations, fileSettingsStore, memorySettingsStore } from './integrations'
+import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
 import { createMonitor, type Handlers, type MonitorHost } from './monitor'
 import { handleSquirrelEvent, startAutoUpdater } from './updater'
@@ -97,7 +97,7 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (squirrelEvent) return
 
   const dbArg = process.argv.find((arg) => arg.startsWith('--db='))
@@ -126,7 +126,7 @@ app.whenReady().then(() => {
   const testPdf = { path: '' }
   const testSettings = memorySettingsStore()
   const fakeMercury = createFakeMercury()
-  const settingsStore = testing ? testSettings : fileSettingsStore(path.join(app.getPath('userData'), 'integrations.json'))
+  const settingsStore = testing ? testSettings : await openFileSettingsStore(path.join(app.getPath('userData'), 'integrations.json'))
   const integrations = createIntegrations(api, settingsStore, testing ? fakeMercury.fetch : fetch)
 
   const testBackup = { folder: '', file: '', opened: [] as string[] }

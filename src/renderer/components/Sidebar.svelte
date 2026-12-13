@@ -11,7 +11,7 @@
 {#snippet nav(view: View, label: string, testid: string, icon: string | null, color: string | null, detail: string)}
   {@const running = app.isRunningIn(view)}
   <button
-    class={['flex items-center gap-2 px-2 py-1.5 rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
+    class={['flex items-center gap-2 px-2 py-1 text-sm rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
     data-testid={testid}
     data-running={running}
     onclick={() => app.show(view)}
@@ -55,7 +55,7 @@
 
   <div class="shrink-0 p-2 border-t border-base-content/10">
     <button
-      class="flex items-center gap-2 px-2 py-1.5 rounded-md text-left w-full hover:bg-base-content/5 opacity-70"
+      class="flex items-center gap-2 px-2 py-1 text-sm rounded-md text-left w-full hover:bg-base-content/5 opacity-70"
       data-testid="open-settings"
       onclick={() => (app.settingsOpen = true)}
     >

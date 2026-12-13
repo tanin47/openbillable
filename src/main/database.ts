@@ -107,6 +107,10 @@ const migrations = [
   );
   CREATE INDEX invoice_sends_invoice_id ON invoice_sends(invoice_id);
   `,
+  `
+  ALTER TABLE tasks ADD COLUMN repeat_rule TEXT;
+  ALTER TABLE tasks ADD COLUMN series_id TEXT;
+  `,
 ]
 
 export const SCHEMA_VERSION = migrations.length

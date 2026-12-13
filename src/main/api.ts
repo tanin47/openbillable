@@ -21,6 +21,7 @@ import type {
 } from '../shared/types'
 import { transaction } from './database'
 import { formatDateSpan } from './format'
+import { addDays, daysBetween, localDate, nextOccurrence, parseRepeat, storeRepeat, type StoredRepeatRule } from './repeat'
 import { uuidv7 } from './uuid'
 
 export type Api = ReturnType<typeof createApi>
@@ -113,15 +114,15 @@ export function createApi(db: DatabaseSync) {
       )) {
         taskInvoices.set(row.taskId, [...(taskInvoices.get(row.taskId) ?? []), { id: row.id, number: row.number }])
       }
-      const tasks = all<Omit<Task, 'invoices'>>(
-        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.created_at AS createdAt,
+      const tasks = all<Omit<Task, 'invoices' | 'repeat'> & { repeat: string | null }>(
+        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.repeat_rule AS repeat, t.created_at AS createdAt,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
              WHERE e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
            ), 0) AS trackedMs
          FROM tasks t
          WHERE t.deleted_at IS NULL ORDER BY t.created_at DESC, t.id DESC`,
-      ).map((t) => ({ ...t, invoices: taskInvoices.get(t.id) ?? [] }))
+      ).map((t) => ({ ...t, repeat: parseRepeat(t.repeat), invoices: taskInvoices.get(t.id) ?? [] }))
       const running = get<RunningEntry>(
         'SELECT id, task_id AS taskId, started_at AS startedAt FROM time_entries WHERE ended_at IS NULL AND deleted_at IS NULL',
       )
@@ -184,6 +185,13 @@ export function createApi(db: DatabaseSync) {
     updateTask(id: string, patch: TaskPatch): void {
       requireTask(id)
       const now = Date.now()
+      const current = get<{ startDate: string | null; dueDate: string | null; doneAt: number | null; repeatRule: string | null }>(
+        'SELECT start_date AS startDate, due_date AS dueDate, done_at AS doneAt, repeat_rule AS repeatRule FROM tasks WHERE id = ?',
+        id,
+      )!
+      let startDate = current.startDate
+      let dueDate = current.dueDate
+      let rule: StoredRepeatRule | null = current.repeatRule ? JSON.parse(current.repeatRule) : null
       const sets: string[] = []
       const params: SQLInputValue[] = []
       if (patch.title !== undefined) {
@@ -204,12 +212,8 @@ export function createApi(db: DatabaseSync) {
         params.push(patch.done ? now : null)
       }
       if (patch.startDate !== undefined || patch.dueDate !== undefined) {
-        const current = get<{ startDate: string | null; dueDate: string | null }>(
-          'SELECT start_date AS startDate, due_date AS dueDate FROM tasks WHERE id = ?',
-          id,
-        )!
-        let startDate = patch.startDate !== undefined ? validateDate(patch.startDate, 'Start date') : current.startDate
-        let dueDate = patch.dueDate !== undefined ? validateDate(patch.dueDate, 'Due date') : current.dueDate
+        if (patch.startDate !== undefined) startDate = validateDate(patch.startDate, 'Start date')
+        if (patch.dueDate !== undefined) dueDate = validateDate(patch.dueDate, 'Due date')
         if (startDate !== null && dueDate === null) {
           if (patch.dueDate === null) [startDate, dueDate] = [null, startDate]
           else throw new Error('Set a due date before the start date')
@@ -217,6 +221,14 @@ export function createApi(db: DatabaseSync) {
         if (startDate !== null && dueDate !== null && startDate > dueDate) throw new Error("Start date can't be after the due date")
         sets.push('start_date = ?', 'due_date = ?')
         params.push(startDate, dueDate)
+      }
+      if (patch.repeat !== undefined || (rule && dueDate !== current.dueDate)) {
+        const next = patch.repeat !== undefined ? patch.repeat : rule
+        if (next && dueDate === null && patch.repeat) throw new Error('Set a due date before repeating the task')
+        rule = next && dueDate !== null ? storeRepeat(next, dueDate) : null
+        sets.push('repeat_rule = ?')
+        params.push(rule && JSON.stringify(rule))
+        if (rule) sets.push('series_id = COALESCE(series_id, id)')
       }
       if (sets.length === 0) return
       transaction(db, () => {
@@ -227,6 +239,16 @@ export function createApi(db: DatabaseSync) {
           )
         }
         run(`UPDATE tasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, ...params, now, id)
+        if (patch.done && current.doneAt === null && rule && dueDate !== null) {
+          const nextDue = nextOccurrence(rule, rule.from === 'due' ? dueDate : localDate(now))
+          const nextStart = startDate && addDays(nextDue, -daysBetween(startDate, dueDate))
+          run(
+            `INSERT INTO tasks (id, project_id, title, notes, start_date, due_date, repeat_rule, series_id, created_at, updated_at)
+             SELECT ?, project_id, title, notes, ?, ?, repeat_rule, series_id, ?, ? FROM tasks WHERE id = ?`,
+            uuidv7(), nextStart, nextDue, now, now, id,
+          )
+          run('UPDATE tasks SET repeat_rule = NULL WHERE id = ?', id)
+        }
       })
     },
 

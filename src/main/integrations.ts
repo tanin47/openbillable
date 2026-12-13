@@ -16,27 +16,48 @@ export interface SettingsStore {
 
 const ENCRYPTED_PREFIX = 'encrypted:'
 
-export function fileSettingsStore(file: string): SettingsStore {
-  const encrypt = (value: string) =>
-    safeStorage.isEncryptionAvailable() ? ENCRYPTED_PREFIX + safeStorage.encryptString(value).toString('base64') : value
-  const decrypt = (value: string) =>
-    value.startsWith(ENCRYPTED_PREFIX) ? safeStorage.decryptString(Buffer.from(value.slice(ENCRYPTED_PREFIX.length), 'base64')) : value
+export async function openFileSettingsStore(file: string): Promise<SettingsStore> {
+  let settings: StoredSettings = {}
+  let reEncrypt = false
+  try {
+    settings = JSON.parse(await fs.promises.readFile(file, 'utf8'))
+  } catch {
+    settings = {}
+  }
+  const apiKey = settings.mercury?.apiKey
+  if (apiKey?.startsWith(ENCRYPTED_PREFIX)) {
+    try {
+      const decrypted = await safeStorage.decryptStringAsync(Buffer.from(apiKey.slice(ENCRYPTED_PREFIX.length), 'base64'))
+      settings.mercury!.apiKey = decrypted.result
+      reEncrypt = decrypted.shouldReEncrypt
+    } catch (e) {
+      console.error('Failed to decrypt the Mercury API key', e)
+      delete settings.mercury!.apiKey
+    }
+  }
+
+  const encrypt = async (value: string) =>
+    (await safeStorage.isAsyncEncryptionAvailable())
+      ? ENCRYPTED_PREFIX + (await safeStorage.encryptStringAsync(value)).toString('base64')
+      : value
+
+  let saving = Promise.resolve()
+  const save = (snapshot: StoredSettings) => {
+    saving = saving
+      .then(async () => {
+        const apiKey = snapshot.mercury?.apiKey
+        const stored = apiKey ? { ...snapshot, mercury: { ...snapshot.mercury, apiKey: await encrypt(apiKey) } } : snapshot
+        await fs.promises.writeFile(file, JSON.stringify(stored, null, 2), { mode: 0o600 })
+      })
+      .catch((e) => console.error('Failed to save settings', e))
+  }
+  if (reEncrypt) save(structuredClone(settings))
+
   return {
-    read() {
-      let settings: StoredSettings
-      try {
-        settings = JSON.parse(fs.readFileSync(file, 'utf8'))
-      } catch {
-        return {}
-      }
-      const apiKey = settings.mercury?.apiKey
-      if (apiKey) settings.mercury!.apiKey = decrypt(apiKey)
-      return settings
-    },
-    write(settings) {
-      const apiKey = settings.mercury?.apiKey
-      const stored = apiKey ? { ...settings, mercury: { ...settings.mercury, apiKey: encrypt(apiKey) } } : settings
-      fs.writeFileSync(file, JSON.stringify(stored, null, 2), { mode: 0o600 })
+    read: () => structuredClone(settings),
+    write(next) {
+      settings = structuredClone(next)
+      save(structuredClone(next))
     },
   }
 }
