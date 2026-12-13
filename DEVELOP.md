@@ -98,7 +98,52 @@ xvfb-run -a --server-args="-screen 0 1920x1080x24" npm run wdio
 npm run make
 ```
 
-This builds unsigned installers for the current platform into `out/make`. Signed and notarized builds for releases are produced by the [Release](.github/workflows/release.yml) workflow when a GitHub release is created. The release tag must match the version in `package.json` (e.g. `v0.1.0`).
+This builds unsigned installers for the current platform into `out/make`. Signed builds for users come from the release workflows below.
+
+## Releasing
+
+### A new release
+
+1. Bump the version in `package.json` and `package-lock.json`, and merge it into `main`:
+
+   ```sh
+   npm version 0.2.0 --no-git-tag-version
+   ```
+
+2. Create a GitHub release whose tag is that version with a `v` in front, either on the [releases page](https://github.com/tanin47/openbillable/releases/new) or with `gh`:
+
+   ```sh
+   gh release create v0.2.0 --target main --generate-notes
+   ```
+
+   Add `--prerelease` to try a build before users get it as an update.
+
+Creating the release triggers the [Release](.github/workflows/release.yml) workflow automatically. It checks that the tag matches the version in `package.json`, then builds, signs and uploads the installers to the release:
+
+- Mac: signed and notarized `.dmg` and `.zip`
+- Windows: signed `Setup.exe`, `.nupkg` and `RELEASES`
+- Linux: `.deb` and `.rpm` for x64 and arm64
+
+### TestFlight
+
+Publishing the Mac App Store build to TestFlight doesn't happen on its own. Run the [Publish to TestFlight (Mac)](.github/workflows/publish-mac-testflight.yml) workflow manually on the release's tag: in the Actions tab, choose the workflow, click **Run workflow** and pick the tag under **Use workflow from**, or run:
+
+```sh
+gh workflow run publish-mac-testflight.yml --ref v0.2.0
+```
+
+The tag must match the version in `package.json`, and `assets/embedded.provisionprofile` must be committed. Each run uploads a new build number, so the same version can be uploaded again.
+
+### Secrets
+
+The workflows need these repository secrets:
+
+| Workflow | Secrets |
+| --- | --- |
+| Release | `BASE64_DEV_APP_CERT`, `BASE64_DEV_APP_PRIVATE_KEY`, `CERT_PASSPHRASE`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `SSL_COM_USERNAME`, `SSL_COM_PASSWORD`, `SSL_COM_TOTP_SECRET`, `APTABASE_APP_KEY` |
+| Publish to TestFlight | `BASE64_MAC_DEV_APP_CERT`, `BASE64_MAC_DEV_APP_PRIVATE_KEY`, `BASE64_MAC_DEV_INSTALL_CERT`, `BASE64_MAC_DEV_INSTALL_PRIVATE_KEY`, `CERT_PASSPHRASE`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `APTABASE_APP_KEY` |
+
+`CERT_PASSPHRASE` is the passphrase of all the `.p12` files.
 
 ## Updates
 
