@@ -27,6 +27,7 @@ function removeDatabaseFiles(file: string) {
 export interface BackupOptions {
   pickFolder(): Promise<{ folder: string; bookmark?: string } | null>
   pickFile(defaultPath: string | undefined): Promise<string | null>
+  openFolder(folder: string): Promise<string>
   tempDir: string
   beforeRestorePath: string | null
   onRestored(): void
@@ -191,6 +192,13 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
       },
 
       backUpNow: backUp,
+
+      async showBackupFolder(): Promise<void> {
+        const dir = folder()
+        if (!dir) throw new Error('Choose a backup folder first')
+        const failure = await withAccess(() => options.openFolder(dir))
+        if (failure) throw new Error(`The backup folder ${dir} can't be opened: ${failure}`)
+      },
 
       async chooseBackupFile(): Promise<BackupFile | null> {
         discardPending()

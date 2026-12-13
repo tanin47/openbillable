@@ -33,6 +33,12 @@ export async function openDialog(triggerTestId: string, dialogTestId: string) {
     await waitForAnimations()
 }
 
+export async function openSettings(tab: 'backup' | 'invoicing') {
+    await openDialog('open-settings', 'settings-dialog')
+    await byTestId(`settings-tab-${tab}`).click()
+    await expect(byTestId(`settings-tab-${tab}`)).toHaveElementClass('tab-active')
+}
+
 export async function deleteProjectInDialog() {
     await openDialog('edit-project', 'project-dialog')
     await byTestId('project-delete').click()

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
 import { addTask, byTestId, openDialog, resetApp, taskRow } from '../pageobjects/app.ts'
 
-type TestHooks = { openbillableTest: { backup: { folder: string; file: string }; backups: { tick(): void } } }
+type TestHooks = { openbillableTest: { backup: { folder: string; file: string; opened: string[] }; backups: { tick(): void } } }
 
 const setBackupPaths = (folder: string, file = '') =>
     browser.electron.execute(
@@ -15,6 +15,8 @@ const setBackupPaths = (folder: string, file = '') =>
         folder,
         file,
     )
+
+const openedFolders = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.backup.opened)
 
 const tick = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.backups.tick())
 
@@ -55,7 +57,8 @@ describe('Backups', () => {
         await expect(byTestId('backup-now')).not.toBeExisting()
 
         await byTestId('backup-choose').click()
-        await expect(byTestId('backup-folder')).toHaveText(dir)
+        await expect(byTestId('backup-folder')).toHaveValue(dir)
+        await expect(byTestId('backup-folder')).toHaveAttribute('readonly')
         await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
         expect(backupsIn(dir).length).toBe(1)
 
@@ -123,6 +126,14 @@ describe('Backups', () => {
         await byTestId('backup-restore').click()
         await expect(byTestId('backup-error')).toHaveText("notes.sqlite isn't an OpenBillable backup")
         await expect(byTestId('backup-restore-confirm')).not.toBeExisting()
+    })
+
+    it('shows the backup folder in the file manager', async () => {
+        await chooseFolder()
+        await expect(byTestId('backup-show')).toHaveText(process.platform === 'darwin' ? 'Show in Finder' : process.platform === 'win32' ? 'Show in File Explorer' : 'Open folder')
+        await byTestId('backup-show').click()
+        await browser.waitUntil(async () => (await openedFolders()).length > 0)
+        expect(await openedFolders()).toEqual([dir])
     })
 
     it('turns off backups', async () => {

@@ -119,7 +119,7 @@ app.whenReady().then(() => {
   const settingsStore = testing ? testSettings : fileSettingsStore(path.join(app.getPath('userData'), 'integrations.json'))
   const integrations = createIntegrations(api, settingsStore, testing ? fakeMercury.fetch : fetch)
 
-  const testBackup = { folder: '', file: '' }
+  const testBackup = { folder: '', file: '', opened: [] as string[] }
   const dialogWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
   const backups = createBackups(db, settingsStore, {
     async pickFolder() {
@@ -145,6 +145,11 @@ app.whenReady().then(() => {
       const win = dialogWindow()
       const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
       return result.canceled ? null : (result.filePaths[0] ?? null)
+    },
+    async openFolder(folder) {
+      if (!testing) return shell.openPath(folder)
+      testBackup.opened.push(folder)
+      return ''
     },
     tempDir: app.getPath('temp'),
     beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'openbillable-before-restore.sqlite'),
@@ -201,6 +206,7 @@ app.whenReady().then(() => {
           testSettings.clear()
           testBackup.folder = ''
           testBackup.file = ''
+          testBackup.opened = []
           fakeMercury.reset()
           db.exec('DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
