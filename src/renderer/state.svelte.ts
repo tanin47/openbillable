@@ -75,7 +75,32 @@ function loadTabs(): { tabs: View[]; active: number } {
 export const errorMessage = (e: unknown): string =>
   e instanceof Error ? e.message.replace(/^Error invoking remote method '\w+': (Error: )?/, '') : String(e)
 
-export const PROJECT_COLORS = ['#b387fa', '#5fb3f5', '#fd6f9c', '#3ec28f', '#f5c25f', '#f87272', '#7dd3c0', '#9fb9d0']
+export const PROJECT_COLORS = [
+  '#b387fa',
+  '#5fb3f5',
+  '#fd6f9c',
+  '#3ec28f',
+  '#f5c25f',
+  '#f87272',
+  '#7dd3c0',
+  '#9fb9d0',
+  '#fb923c',
+  '#a3e635',
+  '#818cf8',
+  '#e879f9',
+  '#22d3ee',
+  '#c08457',
+  '#fda4af',
+  '#3b82f6',
+  '#b5b86a',
+  '#e4e4e7',
+  '#14b8a6',
+  '#be123c',
+  '#7c3aed',
+  '#0369a1',
+  '#4d7c0f',
+  '#db2777',
+]
 
 class AppState {
   projects = $state<Project[]>([])
