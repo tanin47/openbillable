@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from 'electron'
+import { startAnalytics, type Track, type TrackedEvent, trackHandlers } from './analytics'
 import { createApi } from './api'
 import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
@@ -87,6 +88,10 @@ function createFakeMercury() {
 }
 
 const squirrelEvent = handleSquirrelEvent()
+const trackedEvents: TrackedEvent[] = []
+const track: Track = process.argv.includes('--db=:memory:')
+  ? (event, props) => void trackedEvents.push({ event, props })
+  : startAnalytics(!squirrelEvent)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
@@ -190,9 +195,10 @@ app.whenReady().then(() => {
     exportInvoicePdf,
   }
 
+  const trackedHandlers = trackHandlers(handlers, api, track)
   ipcMain.handle('api', (_event, method: string, args: unknown[]) => {
-    if (!Object.hasOwn(handlers, method)) throw new Error(`Unknown API method: ${method}`)
-    const result = (handlers[method as keyof typeof handlers] as (...a: unknown[]) => unknown)(...args)
+    if (!Object.hasOwn(trackedHandlers, method)) throw new Error(`Unknown API method: ${method}`)
+    const result = (trackedHandlers[method as keyof typeof trackedHandlers] as (...a: unknown[]) => unknown)(...args)
     monitor.tick()
     return result
   })
@@ -207,6 +213,7 @@ app.whenReady().then(() => {
         backup: testBackup,
         backups,
         mercury: fakeMercury,
+        events: trackedEvents,
         reset: () => {
           testSettings.clear()
           testBackup.folder = ''
@@ -215,6 +222,7 @@ app.whenReady().then(() => {
           fakeMercury.reset()
           db.exec('DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
+          trackedEvents.length = 0
           monitor.reset()
         },
       },
@@ -229,7 +237,9 @@ app.whenReady().then(() => {
     powerMonitor.on('lock-screen', () => monitor.markAway(Date.now(), 'locked'))
     powerMonitor.on('resume', () => monitor.markBack())
     powerMonitor.on('unlock-screen', () => monitor.markBack())
-    setInterval(() => backups.tick(), BACKUP_INTERVAL_MS)
+    setInterval(() => {
+      if (backups.tick()) track('backup_written', { trigger: 'auto' })
+    }, BACKUP_INTERVAL_MS)
     startAutoUpdater()
   }
 
@@ -240,6 +250,7 @@ app.whenReady().then(() => {
 
   createWindow()
   monitor.tick()
+  track('app_started')
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
