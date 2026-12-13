@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, sameView, type View } from '../state.svelte'
+  import { app, DATE_VIEWS, sameView, type View } from '../state.svelte'
   import { formatHours } from '../format'
 
   let { width, oncollapse }: { width: number; oncollapse: () => void } = $props()
@@ -33,6 +33,10 @@
 
   <div class="flex-1 min-h-0 flex flex-col gap-0.5 p-2 pt-0 overflow-y-auto">
     {@render nav({ kind: 'inbox' }, 'Inbox', 'nav-inbox', 'ph-tray', null, app.inboxCount ? String(app.inboxCount) : '')}
+    {#each DATE_VIEWS as d (d.kind)}
+      {@const count = app.dateViewCount(d.kind)}
+      {@render nav({ kind: d.kind }, d.label, `nav-${d.kind}`, d.icon, null, count ? String(count) : '')}
+    {/each}
     {@render nav({ kind: 'all' }, 'All tasks', 'nav-all', 'ph-list-checks', null, '')}
     {@render nav({ kind: 'invoices' }, 'Invoices', 'nav-invoices', 'ph-receipt', null, app.invoices.length ? String(app.invoices.length) : '')}
 
