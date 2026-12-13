@@ -26,6 +26,22 @@
     })
   })
 
+  function fitHeight(el: HTMLTextAreaElement, _text: string) {
+    const fit = () => {
+      el.style.height = 'auto'
+      el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+    }
+    fit()
+    let lastWidth = el.offsetWidth
+    const observer = new ResizeObserver(() => {
+      if (el.offsetWidth === lastWidth) return
+      lastWidth = el.offsetWidth
+      fit()
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }
+
   function saveTitle() {
     title = title.replace(/\s*\n\s*/g, ' ')
     if (title.trim() && title !== task.title) app.updateTask(task.id, { title })
@@ -57,8 +73,9 @@
   </div>
 
   <textarea
-    class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1 resize-none [field-sizing:content] break-words"
+    class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1 resize-none overflow-hidden break-words"
     rows="1"
+    {@attach (el) => fitHeight(el, title)}
     bind:value={title}
     data-testid="detail-title"
     onblur={saveTitle}

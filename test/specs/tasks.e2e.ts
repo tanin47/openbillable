@@ -52,7 +52,7 @@ describe('Tasks and projects', () => {
         expect((await titleBox.getSize()).height).toBeGreaterThan(40)
 
         await titleBox.click()
-        await browser.keys(['Meta', 'a'])
+        await browser.keys([process.platform === 'darwin' ? 'Meta' : 'Control', 'a'])
         await browser.keys('Renamed task')
         await browser.keys('Enter')
         await expect(titleBox).toHaveValue('Renamed task')
