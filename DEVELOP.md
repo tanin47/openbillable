@@ -100,6 +100,10 @@ npm run make
 
 This builds unsigned installers for the current platform into `out/make`. Signed builds for users come from the release workflows below.
 
+On a Mac with the Developer ID certificate in the keychain, `npm run make:darwin` builds the signed `.dmg` and `.zip` for both Apple silicon (`arm64`) and Intel (`x64`). The Release workflow runs the same script. It notarizes with the `openbillable-notary` keychain profile, or with `APPLE_EMAIL` and `APPLE_APP_SPECIFIC_PASSWORD` when they're set. Set `NOTARIZE=0` to skip notarizing.
+
+`npm run make:app-store` builds the Mac App Store version into `out/OpenBillable.pkg`. It's a universal app that runs in the App Sandbox, so its data lives in `~/Library/Containers/tanin.openbillable/`. It's signed with the `3rd Party Mac Developer Application` and `Installer` certificates and needs the App Store provisioning profile at `assets/embedded.provisionprofile`. The TestFlight workflow runs the same script.
+
 ## Releasing
 
 ### A new release
@@ -140,10 +144,10 @@ The workflows need these repository secrets:
 
 | Workflow | Secrets |
 | --- | --- |
-| Release | `BASE64_DEV_APP_CERT`, `BASE64_DEV_APP_PRIVATE_KEY`, `CERT_PASSPHRASE`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `SSL_COM_USERNAME`, `SSL_COM_PASSWORD`, `SSL_COM_TOTP_SECRET`, `APTABASE_APP_KEY` |
-| Publish to TestFlight | `BASE64_MAC_DEV_APP_CERT`, `BASE64_MAC_DEV_APP_PRIVATE_KEY`, `BASE64_MAC_DEV_INSTALL_CERT`, `BASE64_MAC_DEV_INSTALL_PRIVATE_KEY`, `CERT_PASSPHRASE`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `APTABASE_APP_KEY` |
+| Release | `DEVELOPER_ID_CERTIFICATE_P12_BASE64`, `DEVELOPER_ID_CERTIFICATE_PASSWORD`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `SSL_COM_USERNAME`, `SSL_COM_PASSWORD`, `SSL_COM_TOTP_SECRET`, `APTABASE_APP_KEY` |
+| Publish to TestFlight | `APP_STORE_CERTIFICATES_P12_BASE64`, `APP_STORE_CERTIFICATES_PASSWORD`, `APPLE_EMAIL`, `APPLE_APP_SPECIFIC_PASSWORD`, `APTABASE_APP_KEY` |
 
-`CERT_PASSPHRASE` is the passphrase of all the `.p12` files.
+`DEVELOPER_ID_CERTIFICATE_P12_BASE64` is a base64-encoded `.p12` with the Developer ID Application certificate and its key. `APP_STORE_CERTIFICATES_P12_BASE64` is a `.p12` with both the 3rd Party Mac Developer Application and Installer certificates and their keys. Each `_PASSWORD` secret is the password of its `.p12`.
 
 ## Updates
 
