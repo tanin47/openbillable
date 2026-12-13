@@ -1,5 +1,5 @@
 import { $, $$, browser, expect } from '@wdio/globals'
-import { byTestId, openDialog, resetApp, waitForAnimations } from '../pageobjects/app.ts'
+import { byTestId, openSettings, resetApp, waitForAnimations } from '../pageobjects/app.ts'
 
 type FakeMercury = {
     requests: { method: string; url: string; authorization: string; body: Record<string, unknown> | null }[]
@@ -49,7 +49,7 @@ async function newInvoice(toName: string, toEmail: string) {
 }
 
 async function saveApiKey(key: string) {
-    await openDialog('open-settings', 'settings-dialog')
+    await openSettings('invoicing')
     await byTestId('mercury-api-key').setValue(key)
     await byTestId('settings-save').click()
     await expect(byTestId('settings-dialog')).not.toBeDisplayed()
@@ -87,12 +87,13 @@ describe('Mercury', () => {
         await byTestId('setup-open-settings').click()
         await byTestId('settings-dialog').waitForDisplayed()
         await waitForAnimations()
+        await expect(byTestId('settings-tab-invoicing')).toHaveElementClass('tab-active')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
         await byTestId('settings-save').click()
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
         await expect(byTestId('mercury-sandbox')).toBeSelected()
         await byTestId('mercury-remove').click()
@@ -101,7 +102,7 @@ describe('Mercury', () => {
     })
 
     it('tests the API key before and after saving it', async () => {
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await expect(byTestId('mercury-test')).toBeDisabled()
 
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_new1')
@@ -123,7 +124,7 @@ describe('Mercury', () => {
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 
         await saveApiKey('secret-token:mercury_production_saved')
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await failMercuryWith(401, { errors: { message: 'Unauthorized' } })
         await byTestId('mercury-test').click()
         await expect(byTestId('mercury-test-result')).toHaveText('Mercury rejected the API key. Check it in Settings.')
@@ -184,7 +185,7 @@ describe('Mercury', () => {
     })
 
     it('links to the invoice on Mercury sandbox', async () => {
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
         await byTestId('settings-save').click()
