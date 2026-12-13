@@ -24,3 +24,26 @@ html, body {
     outline: none;
   }
 }
+
+.input,
+.select,
+.textarea {
+  padding-inline: 0.5rem;
+}
+
+.select {
+  padding-inline-end: 1.5rem;
+  background-position: calc(100% - 14px) calc(1px + 50%), calc(100% - 10.1px) calc(1px + 50%);
+}
+
+.input-sm {
+  --in-size-mul: 7;
+}
+
+.select-sm {
+  --sl-size-mul: 7;
+}
+
+.textarea {
+  padding-block: 0.25rem;
+}

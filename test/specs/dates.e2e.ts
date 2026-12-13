@@ -1,4 +1,4 @@
-import { browser, expect } from '@wdio/globals'
+import { $, browser, expect } from '@wdio/globals'
 import { addTask, byTestId, openTask, resetApp, setInput, tab, taskRow } from '../pageobjects/app.ts'
 
 function day(offset: number): string {
@@ -193,5 +193,110 @@ describe('Date views', () => {
         await expect(taskRow('Planned for tomorrow')).not.toBeExisting()
         await addTask('Planned for today')
         await expect(rowDate('Planned for today')).toHaveText('Today')
+    })
+})
+
+describe('Repeating tasks', () => {
+    beforeEach(resetApp)
+
+    const openRow = (title: string) => $(`[data-testid="open-tasks"] [data-testid="task-row"][data-task-title="${title}"]`)
+    const doneRow = (title: string) => $(`[data-testid="done-tasks"] [data-testid="task-row"][data-task-title="${title}"]`)
+
+    it('creates the next occurrence when a repeating task is completed', async () => {
+        await addTask('Weekly report')
+        await openTask('Weekly report')
+        await expect(byTestId('detail-repeat')).not.toBeExisting()
+        await setInput('detail-due-date', day(3))
+        await byTestId('add-start-date').click()
+        await setInput('detail-start-date', day(1))
+        await byTestId('detail-repeat').selectByAttribute('value', 'weekly')
+        await expect(rowDate('Weekly report').$('[data-testid="task-repeat"]')).toBeExisting()
+        await setInput('detail-repeat-interval', '2')
+
+        await taskRow('Weekly report').$('[data-testid="task-done"]').click()
+        await openRow('Weekly report').waitForDisplayed()
+        await byTestId('toggle-done').click()
+        await expect(doneRow('Weekly report')).toBeDisplayed()
+        await expect(doneRow('Weekly report').$('[data-testid="task-repeat"]')).not.toBeExisting()
+
+        await openRow('Weekly report').click()
+        await expect(byTestId('detail-due-date')).toHaveValue(day(17))
+        await expect(byTestId('detail-start-date')).toHaveValue(day(15))
+        await expect(byTestId('detail-repeat')).toHaveValue('weekly')
+        await expect(byTestId('detail-repeat-interval')).toHaveValue('2')
+        await expect(byTestId('detail-total')).toHaveText('0:00:00')
+    })
+
+    it('computes the next due date in the API', async () => {
+        const results = await browser.electron.execute(() => {
+            type Task = { id: string; title: string; dueDate: string | null; doneAt: number | null; repeat: object | null }
+            type Api = {
+                getData(w: number): { tasks: Task[] }
+                createTask(title: string, projectId: null): string
+                updateTask(id: string, patch: object): void
+            }
+            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const open = (title: string) => api.getData(0).tasks.find((t) => t.title === title && !t.doneAt)!
+            const series = (title: string, dueDate: string, repeat: object, count: number) => {
+                const id = api.createTask(title, null)
+                api.updateTask(id, { dueDate, repeat })
+                const dues = [dueDate]
+                for (let i = 0; i < count; i++) {
+                    api.updateTask(open(title).id, { done: true })
+                    dues.push(open(title).dueDate!)
+                }
+                return dues
+            }
+            const attempt = (fn: () => void) => {
+                try {
+                    fn()
+                    return 'ok'
+                } catch (e) {
+                    return (e as Error).message
+                }
+            }
+
+            const monthly = series('Monthly', '2026-01-31', { freq: 'monthly', interval: 1, from: 'due' }, 3)
+            const weekdays = series('Weekdays', '2026-12-11', { freq: 'weekdays', interval: 1, from: 'due' }, 2)
+            const yearly = series('Yearly', '2028-02-29', { freq: 'yearly', interval: 1, from: 'due' }, 1)
+            const completion = series('Completion', '2020-01-01', { freq: 'daily', interval: 3, from: 'completion' }, 1)
+
+            const toggled = api.createTask('Toggled', null)
+            api.updateTask(toggled, { dueDate: '2026-05-01', repeat: { freq: 'daily', interval: 1, from: 'due' } })
+            api.updateTask(toggled, { done: true })
+            api.updateTask(toggled, { done: false })
+            api.updateTask(toggled, { done: true })
+            const toggledCount = api.getData(0).tasks.filter((t) => t.title === 'Toggled').length
+
+            const undated = api.createTask('Undated', null)
+            const cleared = api.createTask('Cleared', null)
+            api.updateTask(cleared, { dueDate: '2026-05-01', repeat: { freq: 'daily', interval: 1, from: 'due' } })
+            api.updateTask(cleared, { dueDate: null })
+
+            return {
+                monthly,
+                weekdays,
+                yearly,
+                completion,
+                toggledCount,
+                errors: [
+                    attempt(() => api.updateTask(undated, { repeat: { freq: 'daily', interval: 1, from: 'due' } })),
+                    attempt(() => api.updateTask(cleared, { dueDate: '2026-05-01', repeat: { freq: 'hourly', interval: 1, from: 'due' } })),
+                    attempt(() => api.updateTask(cleared, { dueDate: '2026-05-01', repeat: { freq: 'daily', interval: 0, from: 'due' } })),
+                ],
+                clearedRepeat: open('Cleared').repeat,
+            }
+        })
+        expect(results.monthly).toEqual(['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-30'])
+        expect(results.weekdays).toEqual(['2026-12-11', '2026-12-14', '2026-12-15'])
+        expect(results.yearly).toEqual(['2028-02-29', '2029-02-28'])
+        expect(results.completion).toEqual(['2020-01-01', day(3)])
+        expect(results.toggledCount).toBe(2)
+        expect(results.clearedRepeat).toBeNull()
+        expect(results.errors).toEqual([
+            'Set a due date before repeating the task',
+            'Unknown repeat frequency',
+            'Repeat interval must be a whole number from 1 to 999',
+        ])
     })
 })

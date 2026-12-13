@@ -36,7 +36,7 @@
   <span class={['flex-1 min-w-0 break-words', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
   {#if dateText}
     <span class={['flex items-center gap-1 text-xs shrink-0 tabular-nums', overdue ? 'text-error' : 'opacity-60']} data-testid="task-date" data-overdue={overdue}>
-      <i class="ph ph-calendar-blank text-sm"></i>{dateText}
+      <i class={['ph text-sm', task.repeat ? 'ph-arrows-clockwise' : 'ph-calendar-blank']} data-testid={task.repeat ? 'task-repeat' : undefined}></i>{dateText}
     </span>
   {/if}
   {#if task.invoices.length === 1}

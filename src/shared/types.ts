@@ -15,9 +15,18 @@ export interface Task {
   doneAt: number | null
   startDate: string | null
   dueDate: string | null
+  repeat: RepeatRule | null
   invoices: TaskInvoice[]
   createdAt: number
   trackedMs: number
+}
+
+export type RepeatFreq = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly'
+
+export interface RepeatRule {
+  freq: RepeatFreq
+  interval: number
+  from: 'due' | 'completion'
 }
 
 export interface TaskInvoice {
@@ -166,6 +175,7 @@ export interface TaskPatch {
   done?: boolean
   startDate?: string | null
   dueDate?: string | null
+  repeat?: RepeatRule | null
 }
 
 export type AwayReason = 'idle' | 'asleep' | 'locked'
