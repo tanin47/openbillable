@@ -33,7 +33,7 @@
     onclick={(e) => e.stopPropagation()}
     onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
   />
-  <span class={['flex-1 min-w-0 truncate', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
+  <span class={['flex-1 min-w-0 break-words', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
   {#if dateText}
     <span class={['flex items-center gap-1 text-xs shrink-0 tabular-nums', overdue ? 'text-error' : 'opacity-60']} data-testid="task-date" data-overdue={overdue}>
       <i class="ph ph-calendar-blank text-sm"></i>{dateText}
@@ -69,7 +69,7 @@
       {/if}
     </span>
   {/if}
-  <span class={['w-20 text-right tabular-nums text-xs', running ? 'text-success font-semibold' : 'opacity-50']} data-testid="task-duration">
+  <span class={['w-20 shrink-0 text-right tabular-nums text-xs', running ? 'text-success font-semibold' : 'opacity-50']} data-testid="task-duration">
     {ms || running ? formatClock(ms) : '—'}
   </span>
   {#if running}

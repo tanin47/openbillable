@@ -27,6 +27,7 @@
   })
 
   function saveTitle() {
+    title = title.replace(/\s*\n\s*/g, ' ')
     if (title.trim() && title !== task.title) app.updateTask(task.id, { title })
     else title = task.title
   }
@@ -55,13 +56,18 @@
     </button>
   </div>
 
-  <input
-    class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1"
+  <textarea
+    class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1 shrink-0 resize-none overflow-hidden [field-sizing:content] break-words"
+    rows="1"
     bind:value={title}
     data-testid="detail-title"
     onblur={saveTitle}
-    onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-  />
+    onkeydown={(e) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      e.currentTarget.blur()
+    }}
+  ></textarea>
 
   <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
     <i class="ph ph-folder text-base"></i>Project

@@ -40,6 +40,25 @@ describe('Tasks and projects', () => {
         await expect(taskRow('Write proposal')).toBeDisplayed()
     })
 
+    it('wraps a long title in the task list and the task view, and renames the task', async () => {
+        const long = 'Investigate why the nightly export to the accounting system sometimes drops entries near midnight and again on the first day of every month'
+        await addTask(long)
+        const rowTitle = taskRow(long).$('[data-testid="task-title"]')
+        expect(await rowTitle.getProperty('scrollWidth')).toBeLessThanOrEqual(await rowTitle.getProperty('clientWidth') as number)
+        expect((await rowTitle.getSize()).height).toBeGreaterThan(30)
+        await openTask(long)
+        const titleBox = byTestId('detail-title')
+        expect(await titleBox.getProperty('scrollHeight')).toBeLessThanOrEqual(await titleBox.getProperty('clientHeight') as number)
+        expect((await titleBox.getSize()).height).toBeGreaterThan(40)
+
+        await titleBox.click()
+        await browser.keys([process.platform === 'darwin' ? 'Meta' : 'Control', 'a'])
+        await browser.keys('Renamed task')
+        await browser.keys('Enter')
+        await expect(titleBox).toHaveValue('Renamed task')
+        await expect(taskRow('Renamed task')).toBeDisplayed()
+    })
+
     it('completes a task', async () => {
         await addTask('Reply to accountant')
         await taskRow('Reply to accountant').$('[data-testid="task-done"]').click()
