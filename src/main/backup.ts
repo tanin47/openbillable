@@ -164,12 +164,14 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
   }
 
   return {
-    tick() {
-      if (!folder() || totalChanges() === backedUpChanges) return
+    tick(): boolean {
+      if (!folder() || totalChanges() === backedUpChanges) return false
       try {
         backUp()
+        return true
       } catch (e) {
         console.error('Backing up failed', e)
+        return false
       }
     },
 
