@@ -27,6 +27,10 @@ const createWindow = () => {
     },
   })
 
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
   win.once('ready-to-show', () => win.show())
   win.loadURL(MAIN_WINDOW_WEBPACK_ENTRY)
   return win
