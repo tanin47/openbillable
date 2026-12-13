@@ -53,6 +53,37 @@ describe('Tabs', () => {
         expect(await tabNames()).toEqual(['Inbox'])
     })
 
+    it('closes other tabs and all tabs from the context menu', async () => {
+        await addProject('Acme Website')
+        await byTestId('nav-all').click()
+        expect(await tabNames()).toEqual(['Inbox', 'Acme Website', 'All tasks'])
+
+        await tab('Acme Website').click({ button: 'right' })
+        await byTestId('tab-menu-close-others').click()
+        expect(await tabNames()).toEqual(['Acme Website'])
+        await expect(tab('Acme Website')).toHaveAttribute('data-active', 'true')
+        await expect(byTestId('tab-menu')).not.toBeExisting()
+
+        await byTestId('nav-inbox').click()
+        await tab('Inbox').click({ button: 'right' })
+        await byTestId('tab-menu-close-all').click()
+        expect(await tabNames()).toEqual([])
+        await expect(byTestId('no-tabs')).toBeDisplayed()
+    })
+
+    it('does not truncate tab names and scrolls when tabs overflow', async () => {
+        const name = 'A very long project name that would have been truncated before'
+        await addProject(name)
+        for (let i = 1; i <= 8; i++) await addProject(`Overflow project ${i}`)
+        const label = tab(name).$('span.flex-1')
+        expect(await label.getProperty('scrollWidth')).toBeLessThanOrEqual(await label.getProperty('clientWidth') as number)
+        const tabs = byTestId('tabs')
+        expect(await tabs.getProperty('scrollWidth')).toBeGreaterThan(await tabs.getProperty('clientWidth') as number)
+        await tab('Inbox').scrollIntoView()
+        await tab('Inbox').click()
+        await expect(tab('Inbox')).toHaveAttribute('data-active', 'true')
+    })
+
     it('closes the tab of a deleted project', async () => {
         await addProject('Initech')
         await deleteProjectInDialog()

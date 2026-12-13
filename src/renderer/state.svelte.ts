@@ -263,6 +263,18 @@ class AppState {
     }
   }
 
+  closeOtherTabs(index: number) {
+    const tab = this.tabs[index]
+    if (!tab) return
+    if (index !== this.activeTab) this.selectedTaskId = null
+    this.setTabs([tab], 0)
+  }
+
+  closeAllTabs() {
+    this.selectedTaskId = null
+    this.setTabs([], 0)
+  }
+
   private setTabs(tabs: View[], active: number) {
     this.tabs = tabs
     this.activeTab = Math.max(0, active)

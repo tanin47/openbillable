@@ -13,7 +13,44 @@
     const p = app.project(view.projectId)
     return { text: p?.name ?? '', icon: null, color: p?.color ?? null }
   }
+
+  let tabsEl: HTMLDivElement | undefined = $state()
+  let menu = $state<{ index: number; x: number; y: number } | null>(null)
+
+  $effect(() => {
+    const elements = tabsEl?.querySelectorAll('[data-testid="tab"]')
+    if (app.tabs.length) elements?.[app.activeTab]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
+
+  function scrollTabs(e: WheelEvent) {
+    if (!tabsEl || e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    tabsEl.scrollLeft += e.deltaY
+    e.preventDefault()
+  }
+
+  function openMenu(e: MouseEvent, index: number) {
+    e.preventDefault()
+    menu = { index, x: e.clientX, y: e.clientY }
+  }
+
+  function runMenu(action: (index: number) => void) {
+    if (!menu) return
+    action(menu.index)
+    menu = null
+  }
+
+  function closeMenuOnOutsideClick(e: MouseEvent) {
+    if (menu && !(e.target as HTMLElement).closest('[data-testid="tab-menu"]')) menu = null
+  }
 </script>
+
+<svelte:window
+  onclick={closeMenuOnOutsideClick}
+  oncontextmenu={closeMenuOnOutsideClick}
+  onkeydown={(e) => e.key === 'Escape' && (menu = null)}
+  onblur={() => (menu = null)}
+  onresize={() => (menu = null)}
+/>
 
 <header
   class={['h-9 shrink-0 flex items-stretch bg-base-300 border-b border-base-content/10', sidebarCollapsed && mac && 'pl-20']}
@@ -44,14 +81,20 @@
       <i class="ph ph-arrow-right text-sm"></i>
     </button>
   </div>
-  <div class="flex items-stretch min-w-0 -mb-px overflow-x-auto [scrollbar-width:none]" data-testid="tabs">
+  <div
+    class="flex items-stretch min-w-0 -mb-px overflow-x-auto [scrollbar-width:none]"
+    data-testid="tabs"
+    bind:this={tabsEl}
+    onwheel={scrollTabs}
+    onscroll={() => (menu = null)}
+  >
     {#each app.tabs as view, i (viewKey(view))}
       {@const tab = label(view)}
       {@const active = i === app.activeTab}
       {@const running = app.isRunningIn(view)}
       <div
         class={[
-          'group flex items-center gap-1.5 pl-2.5 pr-1 min-w-20 max-w-44 text-xs shrink border-r border-base-content/10 cursor-pointer',
+          'group flex items-center gap-1.5 pl-2.5 pr-1 text-xs whitespace-nowrap shrink-0 border-r border-base-content/10 cursor-pointer',
           active ? 'bg-base-100' : 'text-base-content/60 hover:text-base-content hover:bg-base-content/5',
         ]}
         style="-webkit-app-region: no-drag"
@@ -61,10 +104,11 @@
         data-running={running}
         onclick={() => app.activate(i)}
         onauxclick={(e) => e.button === 1 && app.closeTab(i)}
+        oncontextmenu={(e) => { e.stopPropagation(); openMenu(e, i) }}
       >
         {#if tab.icon}<i class="ph {tab.icon} text-sm opacity-70"></i>{/if}
         {#if tab.color}<span class="size-2 shrink-0" style:background={tab.color}></span>{/if}
-        <span class="truncate flex-1">{tab.text}</span>
+        <span class="flex-1">{tab.text}</span>
         {#if running}<span class="size-1.5 rounded-full bg-success shrink-0" data-testid="running-indicator"></span>{/if}
         <button
           class={['btn btn-ghost btn-xs btn-square rounded-none', !active && 'invisible group-hover:visible']}
@@ -78,3 +122,21 @@
     {/each}
   </div>
 </header>
+
+{#if menu}
+  <div
+    class="fixed z-50 w-40 rounded-lg border border-base-content/10 bg-base-200 shadow-lg p-1 text-xs"
+    style:left="{Math.min(menu.x, window.innerWidth - 168)}px"
+    style:top="{menu.y}px"
+    data-testid="tab-menu"
+  >
+    <button class="w-full text-left rounded-md px-2 py-1.5 hover:bg-base-300" data-testid="tab-menu-close" onclick={() => runMenu((i) => app.closeTab(i))}>Close</button>
+    <button
+      class="w-full text-left rounded-md px-2 py-1.5 hover:bg-base-300 disabled:opacity-40 disabled:hover:bg-transparent"
+      data-testid="tab-menu-close-others"
+      disabled={app.tabs.length < 2}
+      onclick={() => runMenu((i) => app.closeOtherTabs(i))}
+    >Close others</button>
+    <button class="w-full text-left rounded-md px-2 py-1.5 hover:bg-base-300" data-testid="tab-menu-close-all" onclick={() => runMenu(() => app.closeAllTabs())}>Close all</button>
+  </div>
+{/if}
