@@ -32,7 +32,7 @@ async function importTasks(...titles: string[]) {
     await openDialog('add-tasks', 'task-picker')
     for (const title of titles) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
     await byTestId('picker-add').click()
-    await expect(byTestId('task-picker')).not.toBeDisplayed()
+    await expect(byTestId('task-picker')).not.toBeExisting()
 }
 
 const items = () => $$('[data-testid="invoice-item"]')
@@ -90,7 +90,7 @@ describe('Invoices', () => {
         await expect($('[data-testid="picker-task"][data-task-title="Still open"]')).not.toBeExisting()
         for (const title of ['Homepage redesign', 'Checkout bug']) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
         await byTestId('picker-add').click()
-        await expect(byTestId('task-picker')).not.toBeDisplayed()
+        await expect(byTestId('task-picker')).not.toBeExisting()
 
         await expect(items()).toBeElementsArrayOfSize(2)
         const today = new Date()
@@ -103,7 +103,7 @@ describe('Invoices', () => {
         await expect(item(0, 'item-quantity')).toHaveValue('0')
         await expect(byTestId('invoice-total')).toHaveText('$225.00')
 
-        await byTestId('add-tasks').click()
+        await openDialog('add-tasks', 'task-picker')
         await expect(byTestId('picker-empty')).toBeDisplayed()
         await browser.keys('Escape')
     })
@@ -153,13 +153,13 @@ describe('Invoices', () => {
         await expect($('[data-testid="picker-task"][data-task-title="Shared task"] [data-testid="picker-task-invoices"]')).toHaveText('INV-0001')
         await $('[data-testid="picker-task"][data-task-title="Shared task"] input').click()
         await byTestId('picker-add').click()
-        await expect(byTestId('task-picker')).not.toBeDisplayed()
+        await expect(byTestId('task-picker')).not.toBeExisting()
 
         await expect(item(0, 'item-other-invoices')).toHaveText(expect.stringMatching(/^Also on\s+INV-0001$/))
-        await byTestId('add-tasks').click()
+        await openDialog('add-tasks', 'task-picker')
         await expect(byTestId('picker-empty')).toBeDisplayed()
         await browser.keys('Escape')
-        await expect(byTestId('task-picker')).not.toBeDisplayed()
+        await expect(byTestId('task-picker')).not.toBeExisting()
 
         await item(0, 'item-other-invoice').click()
         await expect(tab('INV-0001')).toHaveAttribute('data-active', 'true')
