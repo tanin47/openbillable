@@ -41,6 +41,7 @@ jobs:
           CERTIFICATE_PASSWORD: ${{ secrets.DEVELOPER_ID_CERTIFICATE_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/release.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
           echo "$CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
           security set-keychain-settings -lut 7200 "$keychain"
@@ -81,7 +82,10 @@ jobs:
 
       - name: Delete the keychain
         if: always()
-        run: security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+        run: |
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
 
   windows:
     needs: validate

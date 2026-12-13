@@ -45,6 +45,7 @@ jobs:
           CERTIFICATES_PASSWORD: ${{ secrets.APP_STORE_CERTIFICATES_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/app-store.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 32)
           echo "$CERTIFICATES_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/certificates.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
           security set-keychain-settings -lut 7200 "$keychain"
@@ -89,4 +90,7 @@ jobs:
 
       - name: Delete the keychain
         if: always()
-        run: security delete-keychain "$RUNNER_TEMP/build.keychain" || true
+        run: |
+          rm -f "$RUNNER_TEMP/certificates.p12"
+          keychain="$RUNNER_TEMP/app-store.keychain-db"
+          if [ -f "$keychain" ]; then security delete-keychain "$keychain"; fi
