@@ -9,6 +9,7 @@
 
   function openSettings() {
     close()
+    app.settingsTab = 'invoicing'
     app.settingsOpen = true
   }
 

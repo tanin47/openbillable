@@ -64,6 +64,7 @@ class AppState {
   away = $state<AwayPrompt | null>(null)
   integrations = $state<IntegrationSettings | null>(null)
   settingsOpen = $state(false)
+  settingsTab = $state<'backup' | 'invoicing'>('backup')
   setupRequired = $state<InvoiceProvider | null>(null)
   sendingInvoice = $state<{ invoiceId: string; provider: InvoiceProvider } | null>(null)
   history = $state<Location[]>([])

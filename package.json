@@ -1,7 +1,7 @@
 {
   "name": "openbillable",
   "version": "0.1.0",
-  "description": "Free, open-source, offline-first time tracker and invoicing desktop app for consultants. Sync via your own cloud and invoice through Mercury, Stripe, and more.",
+  "description": "Free, open-source, offline-first time tracker and invoicing desktop app for consultants. Sync via your own cloud and invoice through Mercury, FreshBooks, QuickBooks Online, Xero, Zoho Invoice, Wave, and more.",
   "keywords": [
     "time-tracking",
     "invoicing",
@@ -11,7 +11,11 @@
     "consulting",
     "freelance",
     "mercury",
-    "stripe",
+    "freshbooks",
+    "quickbooks",
+    "xero",
+    "zoho-invoice",
+    "wave",
     "open-source"
   ],
   "homepage": "https://github.com/tanin47/openbillable#readme",

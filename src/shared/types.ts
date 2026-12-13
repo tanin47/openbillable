@@ -79,7 +79,7 @@ export interface Invoice {
   sends: InvoiceSend[]
 }
 
-export type InvoiceProvider = 'mercury' | 'stripe'
+export type InvoiceProvider = 'mercury'
 
 export interface InvoiceSend {
   provider: InvoiceProvider
@@ -89,6 +89,18 @@ export interface InvoiceSend {
 
 export interface IntegrationSettings {
   mercury: { configured: boolean; keyHint: string; sandbox: boolean; accountId: string }
+}
+
+export interface BackupStatus {
+  folder: string | null
+  lastBackupAt: number | null
+  count: number
+  error: string | null
+}
+
+export interface BackupFile {
+  name: string
+  createdAt: number
 }
 
 export interface MercurySettingsInput {

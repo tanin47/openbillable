@@ -1,5 +1,5 @@
 import { $, $$, browser, expect } from '@wdio/globals'
-import { byTestId, openDialog, resetApp, waitForAnimations } from '../pageobjects/app.ts'
+import { byTestId, openSettings, resetApp, waitForAnimations } from '../pageobjects/app.ts'
 
 type FakeMercury = {
     requests: { method: string; url: string; authorization: string; body: Record<string, unknown> | null }[]
@@ -49,7 +49,7 @@ async function newInvoice(toName: string, toEmail: string) {
 }
 
 async function saveApiKey(key: string) {
-    await openDialog('open-settings', 'settings-dialog')
+    await openSettings('invoicing')
     await byTestId('mercury-api-key').setValue(key)
     await byTestId('settings-save').click()
     await expect(byTestId('settings-dialog')).not.toBeDisplayed()
@@ -65,12 +65,21 @@ async function openSendDialog() {
 describe('Mercury', () => {
     beforeEach(resetApp)
 
-    it('offers Mercury and Stripe and asks to set up Mercury first', async () => {
+    it('offers Mercury, lists the integrations coming soon and asks to set up Mercury first', async () => {
         await newInvoice('Acme Corp', 'billing@acme.test')
         await byTestId('invoice-send').click()
         await expect(byTestId('send-menu')).toBeDisplayed()
-        await expect(byTestId('send-stripe')).toBeDisabled()
-        await expect(byTestId('send-stripe')).toHaveText(expect.stringContaining('Coming soon'))
+        await expect(byTestId('send-stripe')).not.toBeExisting()
+        const menu = await byTestId('send-menu').$$('button').map((b) => b.getText())
+        expect(menu).toEqual([
+            'Mercury',
+            'FreshBooks\nComing soon',
+            'QuickBooks Online\nComing soon',
+            'Xero\nComing soon',
+            'Zoho Invoice\nComing soon',
+            'Wave\nComing soon',
+        ])
+        await expect(byTestId('send-xero')).toBeDisabled()
 
         await byTestId('send-mercury').click()
         await byTestId('setup-required-dialog').waitForDisplayed()
@@ -78,12 +87,13 @@ describe('Mercury', () => {
         await byTestId('setup-open-settings').click()
         await byTestId('settings-dialog').waitForDisplayed()
         await waitForAnimations()
+        await expect(byTestId('settings-tab-invoicing')).toHaveElementClass('tab-active')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
         await byTestId('settings-save').click()
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
         await expect(byTestId('mercury-sandbox')).toBeSelected()
         await byTestId('mercury-remove').click()
@@ -92,7 +102,7 @@ describe('Mercury', () => {
     })
 
     it('tests the API key before and after saving it', async () => {
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await expect(byTestId('mercury-test')).toBeDisabled()
 
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_new1')
@@ -114,7 +124,7 @@ describe('Mercury', () => {
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 
         await saveApiKey('secret-token:mercury_production_saved')
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('invoicing')
         await failMercuryWith(401, { errors: { message: 'Unauthorized' } })
         await byTestId('mercury-test').click()
         await expect(byTestId('mercury-test-result')).toHaveText('Mercury rejected the API key. Check it in Settings.')
@@ -139,6 +149,7 @@ describe('Mercury', () => {
 
         await expect(byTestId('send-mercury-dialog')).not.toBeDisplayed()
         await expect(byTestId('invoice-sent')).toHaveText(expect.stringContaining('Sent to Mercury'))
+        await expect(byTestId('invoice-sent')).toHaveAttribute('href', 'https://app.mercury.com/invoicing?id=mercury-INV-0001')
 
         const state = await mercuryState()
         expect(state.requests.every((r) => r.authorization === 'Bearer secret-token:mercury_production_wxyz9876')).toBe(true)
@@ -171,6 +182,28 @@ describe('Mercury', () => {
 
         await openSendDialog()
         await expect(byTestId('send-previous')).toBeDisplayed()
+    })
+
+    it('links to the invoice on Mercury sandbox', async () => {
+        await openSettings('invoicing')
+        await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
+        await byTestId('mercury-sandbox').click()
+        await byTestId('settings-save').click()
+        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await newInvoice('Acme Corp', 'billing@acme.test')
+        await openSendDialog()
+        await byTestId('send-confirm').click()
+
+        await expect(byTestId('send-mercury-dialog')).not.toBeDisplayed()
+        await expect(byTestId('invoice-sent')).toHaveAttribute('href', 'https://sandbox.mercury.com/invoicing?id=mercury-INV-0001')
+        await expect(byTestId('invoice-sent')).toHaveAttribute('target', '_blank')
+
+        const openExternal = await browser.electron.mock('shell', 'openExternal')
+        await byTestId('invoice-sent').click()
+        await browser.waitUntil(async () => (await openExternal.update()).mock.calls.length > 0)
+        expect(openExternal.mock.calls).toEqual([['https://sandbox.mercury.com/invoicing?id=mercury-INV-0001']])
+        expect((await browser.getWindowHandles()).length).toBe(1)
+        await openExternal.mockRestore()
     })
 
     it('shows what is missing and errors from Mercury', async () => {
