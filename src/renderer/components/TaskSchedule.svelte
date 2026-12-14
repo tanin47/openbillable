@@ -49,7 +49,7 @@
   app.updateTask(task.id, { dueDate: v })
 })}
 {#if task.dueDate && !task.startDate && !addingStart}
-  <button class="btn btn-ghost btn-xs self-start opacity-70 -mt-1 ml-5" data-testid="{prefix}-add-start-date" onclick={() => (addingStart = true)}>
+  <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer -mt-1" data-testid="{prefix}-add-start-date" onclick={() => (addingStart = true)}>
     <i class="ph ph-plus text-sm"></i>Start date
   </button>
 {/if}
