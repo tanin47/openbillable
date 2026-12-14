@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import type { Task, TimeEntry } from '../../shared/types'
+  import type { Priority, Task, TimeEntry } from '../../shared/types'
   import { api } from '../api'
   import { app } from '../state.svelte'
   import { formatClock } from '../format'
@@ -120,6 +120,21 @@
       {#each app.projects as project (project.id)}
         <option value={project.id}>{project.name}</option>
       {/each}
+    </select>
+  </label>
+
+  <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+    <i class="ph ph-flag text-base"></i>Priority
+    <select
+      class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
+      value={String(task.priority)}
+      data-testid="detail-priority"
+      onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
+    >
+      <option value="0">None</option>
+      <option value="1">Low</option>
+      <option value="2">Medium</option>
+      <option value="3">High</option>
     </select>
   </label>
 

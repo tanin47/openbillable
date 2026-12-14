@@ -42,6 +42,14 @@
   </div>
   <span class={['flex-1 min-w-0 break-words leading-6', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
   <div class="h-6 flex items-center gap-2 shrink-0">
+    {#if task.priority && !task.doneAt}
+      <i
+        class={['ph ph-flag text-sm', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
+        title="{['', 'Low', 'Medium', 'High'][task.priority]} priority"
+        data-testid="task-priority"
+        data-priority={task.priority}
+      ></i>
+    {/if}
     {#if dateText}
       <button
         class={['flex items-center gap-1 text-xs shrink-0 tabular-nums rounded px-1 -mx-1 hover:bg-base-content/10', overdue ? 'text-error' : 'opacity-60 hover:opacity-100']}

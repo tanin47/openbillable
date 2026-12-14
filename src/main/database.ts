@@ -125,6 +125,9 @@ const migrations = [
   );
   CREATE INDEX attachments_task_id ON attachments(task_id, created_at);
   `,
+  `
+  ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
+  `,
 ]
 
 export const SCHEMA_VERSION = migrations.length
