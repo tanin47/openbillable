@@ -132,6 +132,14 @@ describe('Timer', () => {
         await expect(byTestId('entry-duration')).toHaveText(/^0:00:0[2-9]$/)
     })
 
+    it('never shows a negative duration for a just-started entry', async () => {
+        await addTask('Fresh entry')
+        await openTask('Fresh entry')
+        await taskRow('Fresh entry').$('[data-testid="task-start"]').click()
+        await expect(byTestId('entry-duration')).toBeDisplayed()
+        expect(await byTestId('entry-duration').getText()).toMatch(/^0:00:0\d$/)
+    })
+
     it('runs only one timer at a time', async () => {
         await addTask('First task')
         await addTask('Second task')

@@ -3,7 +3,7 @@
   import { app } from '../state.svelte'
   import { formatClock, formatDateRange, formatDueDate, isOverdue } from '../format'
 
-  let { task, showProject }: { task: Task; showProject: boolean } = $props()
+  let { task, showProject, onschedule }: { task: Task; showProject: boolean; onschedule: (anchor: HTMLElement) => void } = $props()
 
   const running = $derived(app.running?.taskId === task.id)
   const selected = $derived(app.selectedTaskId === task.id)
@@ -13,6 +13,11 @@
     task.dueDate ? (task.startDate ? formatDateRange(task.startDate, task.dueDate, app.now) : formatDueDate(task.dueDate, app.now)) : '',
   )
   const overdue = $derived(!!task.dueDate && !task.doneAt && isOverdue(task.dueDate, app.now))
+
+  function schedule(e: MouseEvent & { currentTarget: HTMLElement }) {
+    e.stopPropagation()
+    onschedule(e.currentTarget)
+  }
 </script>
 
 <div
@@ -38,9 +43,19 @@
   <span class={['flex-1 min-w-0 break-words leading-6', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
   <div class="h-6 flex items-center gap-2 shrink-0">
     {#if dateText}
-      <span class={['flex items-center gap-1 text-xs shrink-0 tabular-nums', overdue ? 'text-error' : 'opacity-60']} data-testid="task-date" data-overdue={overdue}>
+      <button
+        class={['flex items-center gap-1 text-xs shrink-0 tabular-nums rounded px-1 -mx-1 hover:bg-base-content/10', overdue ? 'text-error' : 'opacity-60 hover:opacity-100']}
+        title="Change date"
+        data-testid="task-date"
+        data-overdue={overdue}
+        onclick={schedule}
+      >
         <i class={['ph text-sm', task.repeat ? 'ph-arrows-clockwise' : 'ph-calendar-blank']} data-testid={task.repeat ? 'task-repeat' : undefined}></i>{dateText}
-      </span>
+      </button>
+    {:else}
+      <button class="btn btn-ghost btn-xs btn-square opacity-0 group-hover:opacity-60 hover:opacity-100" title="Set date" data-testid="task-set-date" onclick={schedule}>
+        <i class="ph ph-calendar-blank text-sm"></i>
+      </button>
     {/if}
     {#if task.invoices.length === 1}
       <button
