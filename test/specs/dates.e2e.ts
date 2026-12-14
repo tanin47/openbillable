@@ -17,7 +17,7 @@ describe('Task dates', () => {
         await addTask('Dated task')
         await openTask('Dated task')
         await expect(byTestId('detail-due-date-label')).toHaveText('Due')
-        await expect(byTestId('add-start-date')).not.toBeExisting()
+        await expect(byTestId('detail-add-start-date')).not.toBeExisting()
         await expect(rowDate('Dated task')).not.toBeExisting()
 
         await setInput('detail-due-date', day(0))
@@ -34,7 +34,7 @@ describe('Task dates', () => {
         await openTask('Range task')
         await setInput('detail-due-date', day(3))
 
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await expect(byTestId('detail-start-date-label')).toHaveText('Start')
         await expect(byTestId('detail-due-date-label')).toHaveText('Due')
         await expect(byTestId('detail-start-date')).toHaveAttribute('max', day(3))
@@ -42,14 +42,14 @@ describe('Task dates', () => {
         await setInput('detail-start-date', day(1))
         await expect(byTestId('detail-start-date')).toHaveValue(day(1))
         await expect(rowDate('Range task')).toHaveText(expect.stringContaining('–'))
-        await expect(byTestId('add-start-date')).not.toBeExisting()
+        await expect(byTestId('detail-add-start-date')).not.toBeExisting()
     })
 
     it('cancels adding a start date', async () => {
         await addTask('Cancel start task')
         await openTask('Cancel start task')
         await setInput('detail-due-date', day(2))
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await byTestId('detail-start-date-clear').click()
         await expect(byTestId('detail-start-date')).not.toBeExisting()
         await expect(byTestId('detail-due-date-label')).toHaveText('Due')
@@ -59,7 +59,7 @@ describe('Task dates', () => {
         await addTask('Remove start task')
         await openTask('Remove start task')
         await setInput('detail-due-date', day(5))
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await setInput('detail-start-date', day(2))
         await expect(byTestId('detail-due-date-label')).toHaveText('Due')
 
@@ -73,7 +73,7 @@ describe('Task dates', () => {
         await addTask('Promote task')
         await openTask('Promote task')
         await setInput('detail-due-date', day(5))
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await setInput('detail-start-date', day(2))
 
         await byTestId('detail-due-date-clear').click()
@@ -102,7 +102,7 @@ describe('Task dates', () => {
         await addTask('Saved dates')
         await openTask('Saved dates')
         await setInput('detail-due-date', day(10))
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await setInput('detail-start-date', day(8))
         await browser.refresh()
         await openTask('Saved dates')
@@ -148,7 +148,7 @@ describe('Date views', () => {
         await openTask(title)
         await setInput('detail-due-date', due)
         if (start) {
-            await byTestId('add-start-date').click()
+            await byTestId('detail-add-start-date').click()
             await setInput('detail-start-date', start)
         }
         await expect(rowDate(title)).toBeDisplayed()
@@ -159,7 +159,7 @@ describe('Date views', () => {
             [...document.querySelectorAll('[data-testid="open-tasks"] [data-testid="task-row"]')].map((r) => r.getAttribute('data-task-title')),
         )
 
-    it('shows tasks whose dates overlap today, tomorrow and the next 7 days', async () => {
+    it('shows tasks whose dates overlap today, tomorrow and the next 7 days, and overdue tasks today', async () => {
         await datedTask('Due today', day(0))
         await datedTask('Due tomorrow', day(1))
         await datedTask('Started earlier', day(0), day(-2))
@@ -168,20 +168,55 @@ describe('Date views', () => {
         await datedTask('Overdue', day(-1))
         await addTask('No date')
 
-        await expect(byTestId('nav-today')).toHaveText(expect.stringContaining('2'))
+        await expect(byTestId('nav-today')).toHaveText(expect.stringContaining('3'))
         await expect(byTestId('nav-tomorrow')).toHaveText(expect.stringContaining('1'))
         await expect(byTestId('nav-next7')).toHaveText(expect.stringContaining('4'))
 
         await byTestId('nav-today').click()
         await expect(byTestId('view-title')).toHaveText('Today')
         await expect(tab('Today')).toHaveAttribute('data-active', 'true')
-        expect((await openTitles()).sort()).toEqual(['Due today', 'Started earlier'])
+        expect((await openTitles()).sort()).toEqual(['Due today', 'Overdue', 'Started earlier'])
 
         await byTestId('nav-tomorrow').click()
         expect(await openTitles()).toEqual(['Due tomorrow'])
 
         await byTestId('nav-next7').click()
         expect((await openTitles()).sort()).toEqual(['Due today', 'Due tomorrow', 'Later this week', 'Started earlier'])
+
+        await expect(tab('Today').$('[data-testid="tab-count"]')).toHaveText('3')
+        await expect(tab('Tomorrow').$('[data-testid="tab-count"]')).toHaveText('1')
+        await expect(tab('Next 7 days').$('[data-testid="tab-count"]')).toHaveText('4')
+
+        await byTestId('nav-today').click()
+        await taskRow('Overdue').$('[data-testid="task-done"]').click()
+        await expect(taskRow('Overdue')).not.toBeExisting()
+        expect((await openTitles()).sort()).toEqual(['Due today', 'Started earlier'])
+        await expect(tab('Today').$('[data-testid="tab-count"]')).toHaveText('2')
+    })
+
+    it('sets dates and repeat from the task list', async () => {
+        await addTask('Undated')
+        await taskRow('Undated').moveTo()
+        await taskRow('Undated').$('[data-testid="task-set-date"]').click()
+        await expect(byTestId('schedule-popover')).toBeDisplayed()
+        await expect(byTestId('task-detail')).not.toBeExisting()
+        await setInput('schedule-due-date', day(3))
+        await expect(rowDate('Undated')).toBeDisplayed()
+
+        await byTestId('schedule-add-start-date').click()
+        await setInput('schedule-start-date', day(1))
+        await byTestId('schedule-repeat').selectByAttribute('value', 'weekly')
+        await expect(taskRow('Undated').$('[data-testid="task-repeat"]')).toBeExisting()
+
+        await byTestId('view-title').click()
+        await expect(byTestId('schedule-popover')).not.toBeExisting()
+
+        await rowDate('Undated').click()
+        await expect(byTestId('schedule-start-date')).toHaveValue(day(1))
+        await expect(byTestId('schedule-due-date')).toHaveValue(day(3))
+        await expect(byTestId('schedule-repeat')).toHaveValue('weekly')
+        await browser.keys('Escape')
+        await expect(byTestId('schedule-popover')).not.toBeExisting()
     })
 
     it('adds a task due on the day of the view', async () => {
@@ -207,7 +242,7 @@ describe('Repeating tasks', () => {
         await openTask('Weekly report')
         await expect(byTestId('detail-repeat')).not.toBeExisting()
         await setInput('detail-due-date', day(3))
-        await byTestId('add-start-date').click()
+        await byTestId('detail-add-start-date').click()
         await setInput('detail-start-date', day(1))
         await byTestId('detail-repeat').selectByAttribute('value', 'weekly')
         await expect(rowDate('Weekly report').$('[data-testid="task-repeat"]')).toBeExisting()
@@ -219,7 +254,7 @@ describe('Repeating tasks', () => {
         await expect(doneRow('Weekly report')).toBeDisplayed()
         await expect(doneRow('Weekly report').$('[data-testid="task-repeat"]')).not.toBeExisting()
 
-        await openRow('Weekly report').click()
+        await openRow('Weekly report').$('[data-testid="task-title"]').click()
         await expect(byTestId('detail-due-date')).toHaveValue(day(17))
         await expect(byTestId('detail-start-date')).toHaveValue(day(15))
         await expect(byTestId('detail-repeat')).toHaveValue('weekly')

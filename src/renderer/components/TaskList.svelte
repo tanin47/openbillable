@@ -2,8 +2,26 @@
   import { app, DATE_VIEWS, dateViewRange } from '../state.svelte'
   import { formatCalendarDate, formatHours, formatRate } from '../format'
   import TaskRow from './TaskRow.svelte'
+  import TaskSchedule from './TaskSchedule.svelte'
   let title = $state('')
   let showDone = $state(false)
+  let scheduling = $state<{ taskId: string; rect: DOMRect } | null>(null)
+
+  const scheduledTask = $derived(scheduling && app.tasks.find((t) => t.id === scheduling!.taskId))
+  const popoverBelow = $derived(!!scheduling && window.innerHeight - scheduling.rect.bottom > 240)
+
+  function schedule(taskId: string, anchor: HTMLElement) {
+    scheduling = scheduling?.taskId === taskId ? null : { taskId, rect: anchor.getBoundingClientRect() }
+  }
+
+  $effect(() => {
+    if (!scheduling) return
+    const close = (e: Event) => {
+      if (!(e.target instanceof Element && e.target.closest('[data-testid="schedule-popover"]'))) scheduling = null
+    }
+    window.addEventListener('scroll', close, true)
+    return () => window.removeEventListener('scroll', close, true)
+  })
 
   const project = $derived(app.viewProject)
   const dateView = $derived(DATE_VIEWS.find((d) => d.kind === app.view?.kind) ?? null)
@@ -29,6 +47,12 @@
     title = ''
   }
 </script>
+
+<svelte:window
+  onclick={() => (scheduling = null)}
+  onkeydown={(e) => e.key === 'Escape' && (scheduling = null)}
+  onresize={() => (scheduling = null)}
+/>
 
 {#if !app.view}
   <div class="h-full flex flex-col items-center justify-center gap-2 opacity-40" data-testid="no-tabs">
@@ -60,7 +84,7 @@
 
   <div class="flex flex-col" data-testid="open-tasks">
     {#each openTasks as task (task.id)}
-      <TaskRow {task} showProject={!project} />
+      <TaskRow {task} showProject={!project} onschedule={(anchor) => schedule(task.id, anchor)} />
     {:else}
       <p class="py-10 text-center opacity-40">No open tasks</p>
     {/each}
@@ -73,10 +97,23 @@
     {#if showDone}
       <div class="flex flex-col" data-testid="done-tasks">
         {#each doneTasks as task (task.id)}
-          <TaskRow {task} showProject={!project} />
+          <TaskRow {task} showProject={!project} onschedule={(anchor) => schedule(task.id, anchor)} />
         {/each}
       </div>
     {/if}
   {/if}
 </div>
+{/if}
+
+{#if scheduling && scheduledTask}
+  <div
+    class="fixed z-50 w-80 rounded-lg border border-base-content/10 bg-base-200 shadow-lg p-3 flex flex-col gap-3"
+    style:right="{window.innerWidth - scheduling.rect.right}px"
+    style:top={popoverBelow ? `${scheduling.rect.bottom + 4}px` : undefined}
+    style:bottom={popoverBelow ? undefined : `${window.innerHeight - scheduling.rect.top + 4}px`}
+    data-testid="schedule-popover"
+    onclick={(e) => e.stopPropagation()}
+  >
+    <TaskSchedule task={scheduledTask} prefix="schedule" />
+  </div>
 {/if}

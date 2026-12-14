@@ -9,7 +9,7 @@
   let editing = $state(false)
 
   const running = $derived(entry.endedAt === null)
-  const ms = $derived((entry.endedAt ?? app.now) - entry.startedAt)
+  const ms = $derived(Math.max(0, (entry.endedAt ?? app.now) - entry.startedAt))
 
   async function save(startedAt: number, endedAt: number | null) {
     await app.updateEntry(entry.id, startedAt, endedAt)

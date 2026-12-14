@@ -5,14 +5,14 @@
 
   const mac = window.openbillable.platform === 'darwin'
 
-  function label(view: View): { text: string; icon: string | null; color: string | null } {
+  function label(view: View): { text: string; icon: string | null; color: string | null; count?: number } {
     if (view.kind === 'inbox') return { text: 'Inbox', icon: 'ph-tray', color: null }
     if (view.kind === 'all') return { text: 'All tasks', icon: 'ph-list-checks', color: null }
     if (view.kind === 'invoices') return { text: 'Invoices', icon: 'ph-receipt', color: null }
     if (view.kind === 'invoice') return { text: app.invoice(view.invoiceId)?.number ?? '', icon: 'ph-file-text', color: null }
     if (view.kind !== 'project') {
       const dateView = DATE_VIEWS.find((d) => d.kind === view.kind)
-      return { text: dateView?.label ?? '', icon: dateView?.icon ?? null, color: null }
+      return { text: dateView?.label ?? '', icon: dateView?.icon ?? null, color: null, count: dateView && app.dateViewCount(dateView.kind) }
     }
     const p = app.project(view.projectId)
     return { text: p?.name ?? '', icon: null, color: p?.color ?? null }
@@ -113,6 +113,7 @@
         {#if tab.icon}<i class="ph {tab.icon} text-sm opacity-70"></i>{/if}
         {#if tab.color}<span class="size-2 shrink-0" style:background={tab.color}></span>{/if}
         <span class="flex-1">{tab.text}</span>
+        {#if tab.count}<span class="tabular-nums opacity-50" data-testid="tab-count">{tab.count}</span>{/if}
         {#if running}<span class="size-1.5 rounded-full bg-success shrink-0" data-testid="running-indicator"></span>{/if}
         <button
           class={['btn btn-ghost btn-xs btn-square rounded-none', !active && 'invisible group-hover:visible']}

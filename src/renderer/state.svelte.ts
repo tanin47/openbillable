@@ -59,6 +59,12 @@ function overlaps(task: Task, range: { from: string; to: string }): boolean {
   return !!start && !!end && start <= range.to && end >= range.from
 }
 
+function inDateView(task: Task, kind: DateViewKind, now: number): boolean {
+  const range = dateViewRange(kind, now)
+  if (kind === 'today' && !task.doneAt && task.dueDate && task.dueDate < range.from) return true
+  return overlaps(task, range)
+}
+
 const TABS_KEY = 'tabs'
 const HISTORY_LIMIT = 100
 
@@ -163,8 +169,7 @@ class AppState {
   }
 
   dateViewTasks(kind: DateViewKind): Task[] {
-    const range = dateViewRange(kind, this.now)
-    return this.tasks.filter((t) => overlaps(t, range))
+    return this.tasks.filter((t) => inDateView(t, kind, this.now))
   }
 
   dateViewCount(kind: DateViewKind): number {
@@ -180,7 +185,7 @@ class AppState {
     if (!task) return false
     if (view.kind === 'project') return task.projectId === view.projectId
     if (view.kind === 'inbox') return !task.projectId
-    if (isDateView(view)) return overlaps(task, dateViewRange(view.kind, this.now))
+    if (isDateView(view)) return inDateView(task, view.kind, this.now)
     return false
   }
 
