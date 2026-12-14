@@ -26,6 +26,7 @@ export type View =
   | { kind: 'project'; projectId: string }
   | { kind: 'invoices' }
   | { kind: 'invoice'; invoiceId: string }
+  | { kind: 'files' }
 
 export const viewKey = (view: View): string =>
   view.kind === 'project' ? `project:${view.projectId}` : view.kind === 'invoice' ? `invoice:${view.invoiceId}` : view.kind
@@ -114,6 +115,7 @@ class AppState {
   invoices = $state<InvoiceSummary[]>([])
   running = $state<RunningEntry | null>(null)
   completedWeekMs = $state(0)
+  attachmentCount = $state(0)
   weekStart = $state(startOfWeek())
   tabs = $state<View[]>(loadTabs().tabs)
   activeTab = $state(loadTabs().active)
@@ -233,6 +235,7 @@ class AppState {
     this.invoices = data.invoices
     this.running = data.running
     this.completedWeekMs = data.weekMs
+    this.attachmentCount = data.attachmentCount
     const tabs = this.tabs.filter((t) => this.exists(t))
     if (tabs.length !== this.tabs.length) {
       const active = this.view
@@ -482,6 +485,30 @@ class AppState {
 
   deleteEntry(id: string) {
     return this.mutate(() => api.deleteEntry(id))
+  }
+
+  attachFiles(taskId: string, files: File[]) {
+    return this.mutate(async () => {
+      const located = files.map((file) => ({ file, path: window.openbillable.pathForFile(file) }))
+      const onDisk = located.filter((f) => f.path).map(({ file, path }) => ({ path, name: file.name, mimeType: file.type }))
+      if (onDisk.length) await api.addAttachmentFiles(taskId, onDisk)
+      for (const { file } of located.filter((f) => !f.path)) {
+        const data = new Uint8Array(await file.arrayBuffer())
+        await api.addAttachmentData(taskId, { name: file.name || 'Pasted file', mimeType: file.type, data })
+      }
+    })
+  }
+
+  deleteAttachment(id: string) {
+    return this.mutate(() => api.deleteAttachment(id))
+  }
+
+  openAttachment(id: string) {
+    return this.mutate(() => api.openAttachment(id))
+  }
+
+  saveAttachmentAs(id: string) {
+    return this.mutate(() => api.saveAttachmentAs(id))
   }
 }
 

@@ -9,6 +9,7 @@
     if (view.kind === 'inbox') return { text: 'Inbox', icon: 'ph-tray', color: null }
     if (view.kind === 'all') return { text: 'All tasks', icon: 'ph-list-checks', color: null }
     if (view.kind === 'invoices') return { text: 'Invoices', icon: 'ph-receipt', color: null }
+    if (view.kind === 'files') return { text: 'Files', icon: 'ph-paperclip', color: null }
     if (view.kind === 'invoice') return { text: app.invoice(view.invoiceId)?.number ?? '', icon: 'ph-file-text', color: null }
     if (view.kind !== 'project') {
       const dateView = DATE_VIEWS.find((d) => d.kind === view.kind)

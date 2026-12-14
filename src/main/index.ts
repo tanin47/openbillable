@@ -1,8 +1,11 @@
+import { createReadStream } from 'node:fs'
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Notification, powerMonitor, shell } from 'electron'
+import { Readable } from 'node:stream'
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, powerMonitor, protocol, shell } from 'electron'
 import { startAnalytics, type Track, type TrackedEvent, trackHandlers } from './analytics'
 import { createApi } from './api'
+import { ATTACHMENT_SCHEME, createAttachments, isBrowserImage } from './attachments'
 import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
 import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
@@ -87,6 +90,8 @@ function createFakeMercury() {
   }
 }
 
+protocol.registerSchemesAsPrivileged([{ scheme: ATTACHMENT_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
+
 const squirrelEvent = handleSquirrelEvent()
 const trackedEvents: TrackedEvent[] = []
 const track: Track = process.argv.includes('--db=:memory:')
@@ -131,6 +136,43 @@ app.whenReady().then(async () => {
 
   const testBackup = { folder: '', file: '', opened: [] as string[] }
   const dialogWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+
+  const attachmentsArg = process.argv.find((arg) => arg.startsWith('--attachments='))
+  const testAttachments = { savePath: '', opened: [] as string[] }
+  const attachments = createAttachments(db, {
+    dir: attachmentsArg
+      ? attachmentsArg.slice('--attachments='.length)
+      : testing
+        ? path.join(app.getPath('temp'), 'openbillable-test-attachments')
+        : path.join(app.getPath('userData'), 'attachments'),
+    tempDir: app.getPath('temp'),
+    async openFile(file) {
+      if (!testing) return shell.openPath(file)
+      testAttachments.opened.push(file)
+      return ''
+    },
+    async pickSavePath(name) {
+      if (testing) return testAttachments.savePath || null
+      const options = { defaultPath: path.join(app.getPath('downloads'), name) }
+      const win = dialogWindow()
+      const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+      return result.canceled || !result.filePath ? null : result.filePath
+    },
+  })
+  protocol.handle(ATTACHMENT_SCHEME, async (request) => {
+    const image = attachments.image(new URL(request.url).pathname.slice(1))
+    if (!image) return new Response('Not found', { status: 404 })
+    if (isBrowserImage(image.mimeType)) {
+      return new Response(Readable.toWeb(createReadStream(image.file)) as ReadableStream, {
+        headers: { 'Content-Type': image.mimeType, 'X-Content-Type-Options': 'nosniff' },
+      })
+    }
+    try {
+      const thumbnail = await nativeImage.createThumbnailFromPath(image.file, { width: 256, height: 256 })
+      if (!thumbnail.isEmpty()) return new Response(new Uint8Array(thumbnail.toPNG()), { headers: { 'Content-Type': 'image/png' } })
+    } catch {}
+    return new Response('No preview', { status: 415 })
+  })
   const backups = createBackups(db, settingsStore, {
     async pickFolder() {
       if (testing) return testBackup.folder ? { folder: testBackup.folder } : null
@@ -163,6 +205,7 @@ app.whenReady().then(async () => {
     },
     tempDir: app.getPath('temp'),
     beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'openbillable-before-restore.sqlite'),
+    attachments,
     onRestored: () => monitor.reset(),
   })
 
@@ -190,6 +233,7 @@ app.whenReady().then(async () => {
     ...publicApi,
     ...integrations,
     ...backups.handlers,
+    ...attachments.handlers,
     getAway: () => monitor.getAway(),
     resolveAway: monitor.resolveAway,
     exportInvoicePdf,
@@ -212,6 +256,7 @@ app.whenReady().then(async () => {
         pdf: testPdf,
         backup: testBackup,
         backups,
+        attachments: testAttachments,
         mercury: fakeMercury,
         events: trackedEvents,
         reset: () => {
@@ -219,8 +264,10 @@ app.whenReady().then(async () => {
           testBackup.folder = ''
           testBackup.file = ''
           testBackup.opened = []
+          testAttachments.savePath = ''
+          testAttachments.opened = []
           fakeMercury.reset()
-          db.exec('DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
+          db.exec('DELETE FROM attachments; DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
           trackedEvents.length = 0
           monitor.reset()

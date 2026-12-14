@@ -39,6 +39,10 @@ const events: Record<string, (args: any[], result: any) => Event> = {
   turnOffBackups: () => ['backups_turned_off'],
   backUpNow: () => ['backup_written', { trigger: 'manual' }],
   restoreBackup: () => ['backup_restored'],
+  addAttachmentFiles: ([, files]) => ['attachment_added', { count: files.length, via: 'file' }],
+  addAttachmentData: () => ['attachment_added', { count: 1, via: 'paste' }],
+  deleteAttachment: () => ['attachment_deleted'],
+  openAttachment: () => ['attachment_opened'],
 }
 
 const sendProvider = (method: string) => /^sendInvoiceTo(\w+)$/.exec(method)?.[1].toLowerCase()
