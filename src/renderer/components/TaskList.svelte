@@ -58,7 +58,7 @@
     <kbd class="kbd kbd-sm opacity-50">⏎</kbd>
   </form>
 
-  <div class="flex flex-col gap-0.5" data-testid="open-tasks">
+  <div class="flex flex-col" data-testid="open-tasks">
     {#each openTasks as task (task.id)}
       <TaskRow {task} showProject={!project} />
     {:else}
@@ -71,7 +71,7 @@
       <i class={['ph text-base', showDone ? 'ph-caret-down' : 'ph-caret-right']}></i>Completed · {doneTasks.length}
     </button>
     {#if showDone}
-      <div class="flex flex-col gap-0.5" data-testid="done-tasks">
+      <div class="flex flex-col" data-testid="done-tasks">
         {#each doneTasks as task (task.id)}
           <TaskRow {task} showProject={!project} />
         {/each}
