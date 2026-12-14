@@ -30,6 +30,7 @@ export interface BackupOptions {
   openFolder(folder: string): Promise<string>
   tempDir: string
   beforeRestorePath: string | null
+  attachments: { backUpTo(dir: string): void; restoreFrom(dir: string): void }
   onRestored(): void
 }
 
@@ -40,7 +41,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
   const totalChanges = () => (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
   let backedUpChanges = totalChanges()
   let error: string | null = null
-  let pending: string | null = null
+  let pending: { copy: string; dir: string } | null = null
 
   const folder = () => store.read().backup?.folder ?? null
 
@@ -67,6 +68,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     fs.rmSync(temp, { force: true })
     try {
       db.prepare('VACUUM INTO ?').run(temp)
+      options.attachments.backUpTo(dir)
       fs.renameSync(temp, file)
     } finally {
       fs.rmSync(temp, { force: true })
@@ -102,7 +104,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
   }
 
   function discardPending() {
-    if (pending) removeDatabaseFiles(pending)
+    if (pending) removeDatabaseFiles(pending.copy)
     pending = null
   }
 
@@ -206,19 +208,27 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
         discardPending()
         const file = await options.pickFile(folder() ?? undefined)
         if (!file) return null
-        pending = prepareRestore(file)
+        pending = { copy: prepareRestore(file), dir: path.dirname(file) }
         const name = path.basename(file)
         return { name, createdAt: backupTime(name) ?? fs.statSync(file).mtimeMs }
       },
 
       restoreBackup(): void {
         if (!pending) throw new Error('Choose a backup to restore first')
-        const copy = pending
+        const { copy, dir } = pending
         try {
           saveCurrentData()
           copyFrom(copy)
         } finally {
           discardPending()
+        }
+        for (const from of new Set([dir, folder()])) {
+          if (!from) continue
+          try {
+            withAccess(() => options.attachments.restoreFrom(from))
+          } catch (e) {
+            console.error('Restoring attachments failed', e)
+          }
         }
         backedUpChanges = totalChanges()
         options.onRestored()

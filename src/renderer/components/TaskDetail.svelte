@@ -7,6 +7,7 @@
   import EntryRow from './EntryRow.svelte'
   import EntryForm from './EntryForm.svelte'
   import TaskSchedule from './TaskSchedule.svelte'
+  import TaskAttachments from './TaskAttachments.svelte'
 
   let { task, width }: { task: Task; width: number } = $props()
 
@@ -15,6 +16,7 @@
   let entries = $state<TimeEntry[]>([])
   let adding = $state(false)
   let confirmingDelete = $state(false)
+  let dragDepth = $state(0)
 
   const running = $derived(app.running?.taskId === task.id)
 
@@ -36,13 +38,50 @@
     if (notes !== task.notes) app.updateTask(task.id, { notes })
   }
 
+  const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+
+  function ondragenter(e: DragEvent) {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    dragDepth++
+  }
+
+  function ondragover(e: DragEvent) {
+    if (!hasFiles(e)) return
+    e.preventDefault()
+    e.dataTransfer!.dropEffect = 'copy'
+  }
+
+  function ondrop(e: DragEvent) {
+    dragDepth = 0
+    const files = [...(e.dataTransfer?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    void app.attachFiles(task.id, files)
+  }
+
+  function onpaste(e: ClipboardEvent) {
+    const files = [...(e.clipboardData?.files ?? [])]
+    if (!files.length) return
+    e.preventDefault()
+    void app.attachFiles(task.id, files)
+  }
+
   async function add(startedAt: number, endedAt: number | null) {
     await app.addEntry(task.id, startedAt, endedAt!)
     if (!app.error) adding = false
   }
 </script>
 
-<aside style:width="{width}px" class="shrink-0 border-l border-base-content/10 bg-base-200 overflow-y-auto p-4 flex flex-col gap-3" data-testid="task-detail">
+<aside
+  style:width="{width}px"
+  class={['shrink-0 border-l border-base-content/10 bg-base-200 overflow-y-auto p-4 flex flex-col gap-3', dragDepth > 0 && 'outline-2 outline-dashed -outline-offset-4 outline-base-content/30']}
+  data-testid="task-detail"
+  {ondragenter}
+  {ondragover}
+  ondragleave={() => (dragDepth = Math.max(0, dragDepth - 1))}
+  {ondrop}
+>
   <div class="flex items-center gap-2 text-xs opacity-60">
     <input
       type="checkbox"
@@ -105,7 +144,10 @@
     bind:value={notes}
     data-testid="detail-notes"
     onblur={saveNotes}
+    {onpaste}
   ></textarea>
+
+  <TaskAttachments taskId={task.id} />
 
   <div class="flex items-center gap-3 border border-base-content/10 rounded-lg px-3 py-2">
     <div>

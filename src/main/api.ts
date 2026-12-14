@@ -138,7 +138,10 @@ export function createApi(db: DatabaseSync) {
          FROM invoices i LEFT JOIN invoice_items ii ON ii.invoice_id = i.id AND ii.deleted_at IS NULL
          WHERE i.deleted_at IS NULL GROUP BY i.id ORDER BY i.issue_date DESC, i.created_at DESC`,
       )
-      return { projects, tasks, invoices, running, weekMs: week?.ms ?? 0 }
+      const attachments = get<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM attachments a JOIN tasks t ON t.id = a.task_id WHERE a.deleted_at IS NULL AND t.deleted_at IS NULL',
+      )
+      return { projects, tasks, invoices, running, weekMs: week?.ms ?? 0, attachmentCount: attachments?.n ?? 0 }
     },
 
     createProject(input: ProjectInput): string {
@@ -242,11 +245,22 @@ export function createApi(db: DatabaseSync) {
         if (patch.done && current.doneAt === null && rule && dueDate !== null) {
           const nextDue = nextOccurrence(rule, rule.from === 'due' ? dueDate : localDate(now))
           const nextStart = startDate && addDays(nextDue, -daysBetween(startDate, dueDate))
+          const nextId = uuidv7()
           run(
             `INSERT INTO tasks (id, project_id, title, notes, start_date, due_date, repeat_rule, series_id, created_at, updated_at)
              SELECT ?, project_id, title, notes, ?, ?, repeat_rule, series_id, ?, ? FROM tasks WHERE id = ?`,
-            uuidv7(), nextStart, nextDue, now, now, id,
+            nextId, nextStart, nextDue, now, now, id,
           )
+          for (const { id: attachmentId } of all<{ id: string }>(
+            'SELECT id FROM attachments WHERE task_id = ? AND deleted_at IS NULL ORDER BY created_at, id',
+            id,
+          )) {
+            run(
+              `INSERT INTO attachments (id, task_id, name, mime_type, size, sha256, created_at, updated_at)
+               SELECT ?, ?, name, mime_type, size, sha256, created_at, ? FROM attachments WHERE id = ?`,
+              uuidv7(), nextId, now, attachmentId,
+            )
+          }
           run('UPDATE tasks SET repeat_rule = NULL WHERE id = ?', id)
         }
       })
@@ -259,6 +273,7 @@ export function createApi(db: DatabaseSync) {
           'UPDATE time_entries SET ended_at = COALESCE(ended_at, MAX(started_at, ?)), deleted_at = ?, updated_at = ? WHERE task_id = ? AND deleted_at IS NULL',
           now, now, now, id,
         )
+        run('UPDATE attachments SET deleted_at = ?, updated_at = ? WHERE task_id = ? AND deleted_at IS NULL', now, now, id)
         run('UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
       })
     },

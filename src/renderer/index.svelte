@@ -9,6 +9,7 @@
   import TaskList from './components/TaskList.svelte'
   import InvoiceList from './components/InvoiceList.svelte'
   import InvoiceEditor from './components/InvoiceEditor.svelte'
+  import FilesList from './components/FilesList.svelte'
   import TaskDetail from './components/TaskDetail.svelte'
   import ProjectDialog from './components/ProjectDialog.svelte'
   import AwayDialog from './components/AwayDialog.svelte'
@@ -83,6 +84,8 @@
         <main class="flex-1 min-w-0 overflow-y-auto">
           {#if app.view?.kind === 'invoices'}
             <InvoiceList />
+          {:else if app.view?.kind === 'files'}
+            <FilesList />
           {:else if app.view?.kind === 'invoice'}
             {#key app.view.invoiceId}
               <InvoiceEditor invoiceId={app.view.invoiceId} />

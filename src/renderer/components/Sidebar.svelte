@@ -11,12 +11,12 @@
 {#snippet nav(view: View, label: string, testid: string, icon: string | null, color: string | null, detail: string)}
   {@const running = app.isRunningIn(view)}
   <button
-    class={['flex items-center gap-2 px-2 py-1 text-sm rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
+    class={['flex items-center gap-2 px-2 py-1 text-[13px] rounded-md text-left w-full hover:bg-base-content/5', isActive(view) && 'bg-base-content/10 font-medium']}
     data-testid={testid}
     data-running={running}
     onclick={() => app.show(view)}
   >
-    {#if icon}<i class="ph {icon} text-base opacity-70"></i>{/if}
+    {#if icon}<i class="ph {icon} text-sm opacity-70"></i>{/if}
     {#if color}<span class="size-2.5 rounded-sm shrink-0" style:background={color}></span>{/if}
     <span class="truncate flex-1">{label}</span>
     {#if running}<span class="size-1.5 rounded-full bg-success shrink-0" data-testid="running-indicator"></span>{/if}
@@ -39,6 +39,7 @@
     {/each}
     {@render nav({ kind: 'all' }, 'All tasks', 'nav-all', 'ph-list-checks', null, '')}
     {@render nav({ kind: 'invoices' }, 'Invoices', 'nav-invoices', 'ph-receipt', null, app.invoices.length ? String(app.invoices.length) : '')}
+    {@render nav({ kind: 'files' }, 'Files', 'nav-files', 'ph-paperclip', null, app.attachmentCount ? String(app.attachmentCount) : '')}
 
     <div class="flex items-center justify-between pl-2 pt-4 pb-1 text-xs uppercase tracking-wide opacity-50">
       Projects
@@ -55,11 +56,11 @@
 
   <div class="shrink-0 p-2 border-t border-base-content/10">
     <button
-      class="flex items-center gap-2 px-2 py-1 text-sm rounded-md text-left w-full hover:bg-base-content/5 opacity-70"
+      class="flex items-center gap-2 px-2 py-1 text-[13px] rounded-md text-left w-full hover:bg-base-content/5 opacity-70"
       data-testid="open-settings"
       onclick={() => (app.settingsOpen = true)}
     >
-      <i class="ph ph-gear text-base"></i>Settings
+      <i class="ph ph-gear text-sm"></i>Settings
     </button>
   </div>
 </aside>

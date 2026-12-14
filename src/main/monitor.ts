@@ -1,5 +1,6 @@
 import type { AwayAction, AwayPrompt, AwayReason } from '../shared/types'
 import type { Api } from './api'
+import type { AttachmentHandlers } from './attachments'
 import type { BackupHandlers } from './backup'
 import type { Integrations } from './integrations'
 
@@ -29,6 +30,7 @@ export type Monitor = ReturnType<typeof createMonitor>
 export type Handlers = Omit<Api, 'recordInvoiceSend'> &
   Integrations &
   BackupHandlers &
+  AttachmentHandlers &
   Pick<Monitor, 'getAway' | 'resolveAway'> & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
 
 export function createMonitor(api: Api, host: MonitorHost) {

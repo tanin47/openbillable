@@ -65,7 +65,7 @@ export const config: WebdriverIO.Config = {
                 : process.platform === 'linux'
                     ? path.join(__dirname, 'out', `OpenBillable-linux-${process.arch}`, 'OpenBillable')
                     : path.join(__dirname, 'out', `OpenBillable-win32-${process.arch}`, 'OpenBillable.exe'),
-            appArgs: ['--db=:memory:']
+            appArgs: ['--db=:memory:', `--attachments=${path.join(__dirname, 'test', 'data', 'attachments')}`]
         }
     }],
 

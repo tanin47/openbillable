@@ -5,6 +5,7 @@ declare global {
   interface Window {
     openbillable: {
       platform: string
+      pathForFile(file: File): string
       call(method: string, ...args: unknown[]): Promise<unknown>
       onAway(callback: (prompt: AwayPrompt | null) => void): void
     }

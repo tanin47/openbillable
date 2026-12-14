@@ -159,6 +159,34 @@ export interface AppData {
   invoices: InvoiceSummary[]
   running: RunningEntry | null
   weekMs: number
+  attachmentCount: number
+}
+
+export interface Attachment {
+  id: string
+  taskId: string
+  name: string
+  mimeType: string
+  size: number
+  createdAt: number
+  missing: boolean
+}
+
+export interface AttachmentWithTask extends Attachment {
+  taskTitle: string
+  projectId: string | null
+}
+
+export interface AttachmentFileInput {
+  path: string
+  name: string
+  mimeType: string
+}
+
+export interface AttachmentDataInput {
+  name: string
+  mimeType: string
+  data: Uint8Array
 }
 
 export interface ProjectInput {
