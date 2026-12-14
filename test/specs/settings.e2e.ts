@@ -25,6 +25,21 @@ describe('Settings', () => {
         await expect(byTestId('invoicing-box')).toBeDisplayed()
     })
 
+    it('switches the theme and remembers it', async () => {
+        await expect($('html')).toHaveAttribute('data-theme', 'sunset')
+        await openSettings('appearance')
+        await expect(byTestId('theme-sunset')).toHaveElementClass('border-base-content')
+
+        await byTestId('theme-nord').click()
+        await expect($('html')).toHaveAttribute('data-theme', 'nord')
+        await expect(byTestId('theme-nord')).toHaveElementClass('border-base-content')
+        await closeSettings()
+
+        await browser.refresh()
+        await byTestId('nav-inbox').waitForDisplayed()
+        await expect($('html')).toHaveAttribute('data-theme', 'nord')
+    })
+
     it('expands one invoicing provider at a time', async () => {
         await openSettings('invoicing')
         await expect(byTestId('provider-mercury-body')).toBeDisplayed()

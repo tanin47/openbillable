@@ -33,7 +33,7 @@ export async function openDialog(triggerTestId: string, dialogTestId: string) {
     await waitForAnimations()
 }
 
-export async function openSettings(tab: 'backup' | 'invoicing') {
+export async function openSettings(tab: 'backup' | 'invoicing' | 'appearance') {
     await openDialog('open-settings', 'settings-dialog')
     await byTestId(`settings-tab-${tab}`).click()
     await expect(byTestId(`settings-tab-${tab}`)).toHaveElementClass('tab-active')
