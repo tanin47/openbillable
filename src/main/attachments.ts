@@ -23,13 +23,13 @@ const BROWSER_IMAGES = new Set([
   'image/vnd.microsoft.icon',
 ])
 
-export const isBrowserImage = (mimeType: string) => BROWSER_IMAGES.has(mimeType)
 
 export interface AttachmentOptions {
   dir: string
   tempDir: string
   openFile(file: string): Promise<string>
   pickSavePath(name: string): Promise<string | null>
+  makeThumbnail(file: string): Promise<Uint8Array | null>
 }
 
 export type Attachments = ReturnType<typeof createAttachments>
@@ -70,10 +70,10 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
     if (!get('SELECT id FROM tasks WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Task not found')
   }
 
-  async function place(sha256: string, write: (temp: string) => Promise<void>) {
-    const file = stored(sha256)
+  async function place(dir: string, name: string, write: (temp: string) => Promise<void>) {
+    const file = path.join(dir, name)
     if (fs.existsSync(file)) return
-    const temp = path.join(options.dir, `.${sha256}.${uuidv7()}.tmp`)
+    const temp = path.join(dir, `.${name}.${uuidv7()}.tmp`)
     try {
       await write(temp)
       fs.renameSync(temp, file)
@@ -89,14 +89,14 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
     await pipeline(fs.createReadStream(source), hash)
     const sha256 = hash.digest('hex')
     fs.mkdirSync(options.dir, { recursive: true })
-    await place(sha256, (temp) => fs.promises.copyFile(source, temp, fs.constants.COPYFILE_FICLONE))
+    await place(options.dir, sha256, (temp) => fs.promises.copyFile(source, temp, fs.constants.COPYFILE_FICLONE))
     return { sha256, size: stat.size }
   }
 
   async function storeData(data: Uint8Array): Promise<{ sha256: string; size: number }> {
     const sha256 = createHash('sha256').update(data).digest('hex')
     fs.mkdirSync(options.dir, { recursive: true })
-    await place(sha256, (temp) => fs.promises.writeFile(temp, data))
+    await place(options.dir, sha256, (temp) => fs.promises.writeFile(temp, data))
     return { sha256, size: data.byteLength }
   }
 
@@ -129,11 +129,31 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
   }
 
   return {
-    image(id: string): { file: string; mimeType: string } | null {
+    async preview(id: string): Promise<{ file: string; mimeType: string } | null> {
       const attachment = find(id)
       if (!attachment || !attachment.mimeType.startsWith('image/')) return null
       const file = stored(attachment.sha256)
-      return fs.existsSync(file) ? { file, mimeType: attachment.mimeType } : null
+      if (!fs.existsSync(file)) return null
+      if (BROWSER_IMAGES.has(attachment.mimeType)) return { file, mimeType: attachment.mimeType }
+      const dir = path.join(options.dir, 'thumbnails')
+      const thumbnail = path.join(dir, `${attachment.sha256}.png`)
+      if (fs.existsSync(thumbnail)) return { file: thumbnail, mimeType: 'image/png' }
+      fs.mkdirSync(dir, { recursive: true })
+      // Windows picks a thumbnail handler by file extension, and stored files have none.
+      const named = path.join(dir, `.${attachment.sha256}.${uuidv7()}${path.extname(attachment.name)}`)
+      try {
+        try {
+          fs.linkSync(file, named)
+        } catch {
+          fs.copyFileSync(file, named)
+        }
+        const png = await options.makeThumbnail(named)
+        if (!png) return null
+        await place(dir, `${attachment.sha256}.png`, (temp) => fs.promises.writeFile(temp, png))
+      } finally {
+        fs.rmSync(named, { force: true })
+      }
+      return { file: thumbnail, mimeType: 'image/png' }
     },
 
     backUpTo(backupDir: string) {

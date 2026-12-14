@@ -116,6 +116,7 @@ describe('Attachments', () => {
                     return !!img && img.complete && img.naturalWidth > 0
                 }),
             )
+            expect(fs.existsSync(path.join(STORE, 'thumbnails', `${sha256(TIFF)}.png`))).toBe(true)
         }
 
         await sendFile('detail-notes', 'paste', 'corrupt.png', 'image/png', `not really an image ${unique}`)

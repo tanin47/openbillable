@@ -5,7 +5,7 @@ import { Readable } from 'node:stream'
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, powerMonitor, protocol, shell } from 'electron'
 import { startAnalytics, type Track, type TrackedEvent, trackHandlers } from './analytics'
 import { createApi } from './api'
-import { ATTACHMENT_SCHEME, createAttachments, isBrowserImage } from './attachments'
+import { ATTACHMENT_SCHEME, createAttachments } from './attachments'
 import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
 import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
@@ -158,20 +158,21 @@ app.whenReady().then(async () => {
       const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
       return result.canceled || !result.filePath ? null : result.filePath
     },
+    async makeThumbnail(file) {
+      try {
+        const thumbnail = await nativeImage.createThumbnailFromPath(file, { width: 256, height: 256 })
+        return thumbnail.isEmpty() ? null : new Uint8Array(thumbnail.toPNG())
+      } catch {
+        return null
+      }
+    },
   })
   protocol.handle(ATTACHMENT_SCHEME, async (request) => {
-    const image = attachments.image(new URL(request.url).pathname.slice(1))
-    if (!image) return new Response('Not found', { status: 404 })
-    if (isBrowserImage(image.mimeType)) {
-      return new Response(Readable.toWeb(createReadStream(image.file)) as ReadableStream, {
-        headers: { 'Content-Type': image.mimeType, 'X-Content-Type-Options': 'nosniff' },
-      })
-    }
-    try {
-      const thumbnail = await nativeImage.createThumbnailFromPath(image.file, { width: 256, height: 256 })
-      if (!thumbnail.isEmpty()) return new Response(new Uint8Array(thumbnail.toPNG()), { headers: { 'Content-Type': 'image/png' } })
-    } catch {}
-    return new Response('No preview', { status: 415 })
+    const image = await attachments.preview(new URL(request.url).pathname.slice(1)).catch(() => null)
+    if (!image) return new Response('No preview', { status: 404 })
+    return new Response(Readable.toWeb(createReadStream(image.file)) as ReadableStream, {
+      headers: { 'Content-Type': image.mimeType, 'X-Content-Type-Options': 'nosniff' },
+    })
   })
   const backups = createBackups(db, settingsStore, {
     async pickFolder() {
