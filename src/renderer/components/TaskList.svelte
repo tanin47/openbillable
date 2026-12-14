@@ -34,7 +34,11 @@
     if (!project) return app.view?.kind === 'inbox' ? 'Tasks without a project' : ''
     return [project.client, project.hourlyRateCents != null ? formatRate(project.hourlyRateCents) : ''].filter(Boolean).join(' · ')
   })
-  const openTasks = $derived(app.viewTasks.filter((t) => !t.doneAt))
+  const openTasks = $derived(
+    app.viewTasks
+      .filter((t) => !t.doneAt)
+      .sort((a, b) => (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99') || b.createdAt - a.createdAt),
+  )
   const doneTasks = $derived(app.viewTasks.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!))
   const placeholder = $derived(
     project ? `Add a task to ${project.name}…` : dateView ? `Add a task due ${dateView.kind === 'tomorrow' ? 'tomorrow' : 'today'}…` : 'Add a task…',

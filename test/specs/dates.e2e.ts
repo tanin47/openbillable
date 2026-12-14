@@ -1,4 +1,4 @@
-import { $, browser, expect } from '@wdio/globals'
+import { $, $$, browser, expect } from '@wdio/globals'
 import { addTask, byTestId, openTask, resetApp, setInput, tab, taskRow } from '../pageobjects/app.ts'
 
 function day(offset: number): string {
@@ -96,6 +96,22 @@ describe('Task dates', () => {
         await taskRow('Late task').$('[data-testid="task-done"]').click()
         await byTestId('toggle-done').click()
         await expect(rowDate('Late task')).toHaveAttribute('data-overdue', 'false')
+    })
+
+    it('sorts open tasks by due date with undated tasks last', async () => {
+        await addTask('Undated older')
+        await addTask('Due later')
+        await addTask('Due sooner')
+        await addTask('Undated newer')
+        await openTask('Due later')
+        await setInput('detail-due-date', day(5))
+        await openTask('Due sooner')
+        await setInput('detail-due-date', day(1))
+
+        await browser.waitUntil(async () => {
+            const titles = await $$('[data-testid="task-row"]').map((row) => row.getAttribute('data-task-title'))
+            return titles.join('|') === 'Due sooner|Due later|Undated newer|Undated older'
+        })
     })
 
     it('keeps dates after reload', async () => {
