@@ -115,7 +115,7 @@ export function createApi(db: DatabaseSync) {
         taskInvoices.set(row.taskId, [...(taskInvoices.get(row.taskId) ?? []), { id: row.id, number: row.number }])
       }
       const tasks = all<Omit<Task, 'invoices' | 'repeat'> & { repeat: string | null }>(
-        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.repeat_rule AS repeat, t.created_at AS createdAt,
+        `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.priority, t.repeat_rule AS repeat, t.created_at AS createdAt,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
              WHERE e.task_id = t.id AND e.deleted_at IS NULL AND e.ended_at IS NOT NULL
@@ -214,6 +214,11 @@ export function createApi(db: DatabaseSync) {
         sets.push('done_at = ?')
         params.push(patch.done ? now : null)
       }
+      if (patch.priority !== undefined) {
+        if (![0, 1, 2, 3].includes(patch.priority)) throw new Error('Invalid priority')
+        sets.push('priority = ?')
+        params.push(patch.priority)
+      }
       if (patch.startDate !== undefined || patch.dueDate !== undefined) {
         if (patch.startDate !== undefined) startDate = validateDate(patch.startDate, 'Start date')
         if (patch.dueDate !== undefined) dueDate = validateDate(patch.dueDate, 'Due date')
@@ -247,8 +252,8 @@ export function createApi(db: DatabaseSync) {
           const nextStart = startDate && addDays(nextDue, -daysBetween(startDate, dueDate))
           const nextId = uuidv7()
           run(
-            `INSERT INTO tasks (id, project_id, title, notes, start_date, due_date, repeat_rule, series_id, created_at, updated_at)
-             SELECT ?, project_id, title, notes, ?, ?, repeat_rule, series_id, ?, ? FROM tasks WHERE id = ?`,
+            `INSERT INTO tasks (id, project_id, title, notes, start_date, due_date, priority, repeat_rule, series_id, created_at, updated_at)
+             SELECT ?, project_id, title, notes, ?, ?, priority, repeat_rule, series_id, ?, ? FROM tasks WHERE id = ?`,
             nextId, nextStart, nextDue, now, now, id,
           )
           for (const { id: attachmentId } of all<{ id: string }>(

@@ -15,11 +15,14 @@ export interface Task {
   doneAt: number | null
   startDate: string | null
   dueDate: string | null
+  priority: Priority
   repeat: RepeatRule | null
   invoices: TaskInvoice[]
   createdAt: number
   trackedMs: number
 }
+
+export type Priority = 0 | 1 | 2 | 3
 
 export type RepeatFreq = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly'
 
@@ -203,6 +206,7 @@ export interface TaskPatch {
   done?: boolean
   startDate?: string | null
   dueDate?: string | null
+  priority?: Priority
   repeat?: RepeatRule | null
 }
 

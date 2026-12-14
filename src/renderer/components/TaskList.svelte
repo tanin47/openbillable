@@ -37,7 +37,10 @@
   const openTasks = $derived(
     app.viewTasks
       .filter((t) => !t.doneAt)
-      .sort((a, b) => (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99') || b.createdAt - a.createdAt),
+      .sort(
+        (a, b) =>
+          (a.dueDate ?? '9999-99-99').localeCompare(b.dueDate ?? '9999-99-99') || b.priority - a.priority || b.createdAt - a.createdAt,
+      ),
   )
   const doneTasks = $derived(app.viewTasks.filter((t) => t.doneAt).sort((a, b) => b.doneAt! - a.doneAt!))
   const placeholder = $derived(

@@ -114,6 +114,36 @@ describe('Task dates', () => {
         })
     })
 
+    it('sorts open tasks by due date and then priority', async () => {
+        await addTask('Same day low')
+        await addTask('Same day high')
+        await addTask('Same day none')
+        await addTask('Undated high')
+        await addTask('Undated none')
+        await addTask('Earlier none')
+        for (const title of ['Same day low', 'Same day high', 'Same day none']) {
+            await openTask(title)
+            await setInput('detail-due-date', day(3))
+        }
+        await openTask('Earlier none')
+        await setInput('detail-due-date', day(1))
+        for (const [title, priority] of [['Same day low', '1'], ['Same day high', '3'], ['Undated high', '3']]) {
+            await openTask(title)
+            await byTestId('detail-priority').selectByAttribute('value', priority)
+        }
+
+        await browser.waitUntil(async () => {
+            const titles = await $$('[data-testid="task-row"]').map((row) => row.getAttribute('data-task-title'))
+            return titles.join('|') === 'Earlier none|Same day high|Same day low|Same day none|Undated high|Undated none'
+        })
+        await expect(taskRow('Same day high').$('[data-testid="task-priority"]')).toHaveAttribute('data-priority', '3')
+        await expect(taskRow('Same day none').$('[data-testid="task-priority"]')).not.toBeExisting()
+
+        await browser.refresh()
+        await openTask('Same day high')
+        await expect(byTestId('detail-priority')).toHaveValue('3')
+    })
+
     it('keeps dates after reload', async () => {
         await addTask('Saved dates')
         await openTask('Saved dates')
@@ -263,6 +293,7 @@ describe('Repeating tasks', () => {
         await byTestId('detail-repeat').selectByAttribute('value', 'weekly')
         await expect(rowDate('Weekly report').$('[data-testid="task-repeat"]')).toBeExisting()
         await setInput('detail-repeat-interval', '2')
+        await byTestId('detail-priority').selectByAttribute('value', '2')
 
         await taskRow('Weekly report').$('[data-testid="task-done"]').click()
         await openRow('Weekly report').waitForDisplayed()
@@ -275,6 +306,7 @@ describe('Repeating tasks', () => {
         await expect(byTestId('detail-start-date')).toHaveValue(day(15))
         await expect(byTestId('detail-repeat')).toHaveValue('weekly')
         await expect(byTestId('detail-repeat-interval')).toHaveValue('2')
+        await expect(byTestId('detail-priority')).toHaveValue('2')
         await expect(byTestId('detail-total')).toHaveText('0:00:00')
     })
 
