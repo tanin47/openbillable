@@ -7,8 +7,9 @@ import type { Attachment, AttachmentDataInput, AttachmentFileInput, AttachmentWi
 import { transaction } from './database'
 import { uuidv7 } from './uuid'
 
-export const ATTACHMENT_SCHEME = 'ob-attachment'
-export const BACKUP_ATTACHMENTS_DIR = 'openbillable-attachments'
+export const ATTACHMENT_SCHEME = 'ot-attachment'
+export const BACKUP_ATTACHMENTS_DIR = 'opentasklog-attachments'
+const LEGACY_BACKUP_ATTACHMENTS_DIR = 'openbillable-attachments'
 
 const BROWSER_IMAGES = new Set([
   'image/png',
@@ -157,11 +158,15 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
     },
 
     backUpTo(backupDir: string) {
-      copyMissing(options.dir, path.join(backupDir, BACKUP_ATTACHMENTS_DIR))
+      const legacy = path.join(backupDir, LEGACY_BACKUP_ATTACHMENTS_DIR)
+      const current = path.join(backupDir, BACKUP_ATTACHMENTS_DIR)
+      if (fs.existsSync(legacy) && !fs.existsSync(current)) fs.renameSync(legacy, current)
+      copyMissing(options.dir, current)
     },
 
     restoreFrom(backupDir: string) {
       copyMissing(path.join(backupDir, BACKUP_ATTACHMENTS_DIR), options.dir)
+      copyMissing(path.join(backupDir, LEGACY_BACKUP_ATTACHMENTS_DIR), options.dir)
     },
 
     handlers: {
@@ -202,7 +207,7 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
 
       async openAttachment(id: string): Promise<void> {
         const { attachment, file } = requireFile(id)
-        const dir = path.join(options.tempDir, 'openbillable-attachments', attachment.id)
+        const dir = path.join(options.tempDir, 'opentasklog-attachments', attachment.id)
         const copy = path.join(dir, attachment.name)
         fs.mkdirSync(dir, { recursive: true })
         try {

@@ -23,8 +23,8 @@ let universal = false;
 
 const isMainApp = (filePath: string) => filePath.endsWith('.app') && !filePath.includes('.app/');
 
-const MAS_BUNDLE_ID = 'tanin.openbillable';
-const DIRECT_BUNDLE_ID = 'tanin.openbillable.direct';
+const MAS_BUNDLE_ID = 'tanin.opentasklog';
+const DIRECT_BUNDLE_ID = 'tanin.opentasklog.direct';
 
 const version: string = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 
@@ -32,15 +32,15 @@ const windowsSign = { hookModulePath: path.resolve('scripts/windows-sign.cjs') }
 
 // The installers look for an executable named after package.json's name, but the packaged one is named after productName.
 const linuxPackageOptions = {
-  bin: 'OpenBillable',
+  bin: 'OpenTasklog',
   icon: 'assets/icon.png',
-  homepage: 'https://tanin.nanakorn.com/openbillable',
+  homepage: 'https://tanin.nanakorn.com/opentasklog',
   categories: ['Development' as const, 'Office' as const],
 };
 
 const osxNotarize = process.env.APPLE_EMAIL
   ? { appleId: process.env.APPLE_EMAIL, appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD ?? '', teamId: 'S6482XAL5E' }
-  : { keychainProfile: 'openbillable-notary' };
+  : { keychainProfile: 'opentasklog-notary' };
 
 type OsxSignOptions = NonNullable<ForgeConfig['packagerConfig']>['osxSign'];
 
@@ -62,8 +62,8 @@ const osxSign: OsxSignOptions = {
 
 const config: ForgeConfig = {
   packagerConfig: {
-    name: 'OpenBillable',
-    executableName: 'OpenBillable',
+    name: 'OpenTasklog',
+    executableName: 'OpenTasklog',
     appBundleId: DIRECT_BUNDLE_ID,
     buildVersion: process.env.BUILD_NUMBER,
     extendInfo: {
@@ -71,7 +71,7 @@ const config: ForgeConfig = {
       ITSAppUsesNonExemptEncryption: false,
       CFBundleDocumentTypes: [
         {
-          CFBundleTypeName: 'OpenBillable',
+          CFBundleTypeName: 'OpenTasklog',
           CFBundleTypeExtensions: ['super'],
           CFBundleTypeIconFile: 'electron.icns',
           CFBundleTypeRole: 'Editor',
@@ -141,13 +141,13 @@ const config: ForgeConfig = {
   makers: [
     new MakerSquirrel({
       setupIcon: 'assets/icon.ico',
-      iconUrl: 'https://raw.githubusercontent.com/tanin47/openbillable/main/assets/icon.ico',
-      setupExe: `OpenBillable-${version}-Setup.exe`,
+      iconUrl: 'https://raw.githubusercontent.com/tanin47/opentasklog/main/assets/icon.ico',
+      setupExe: `OpenTasklog-${version}-Setup.exe`,
       ...(sign && { windowsSign }),
     }),
     new MakerZIP({}, ['darwin']),
-    // A per-arch volume name keeps the arm64 and x64 builds from racing over /Volumes/OpenBillable.
-    new MakerDMG((arch) => ({ format: 'ULFO', icon: 'assets/icon.icns', title: `OpenBillable-${arch}` })),
+    // A per-arch volume name keeps the arm64 and x64 builds from racing over /Volumes/OpenTasklog.
+    new MakerDMG((arch) => ({ format: 'ULFO', icon: 'assets/icon.icns', title: `OpenTasklog-${arch}` })),
     new MakerDeb({ options: linuxPackageOptions }),
     new MakerRpm({ options: linuxPackageOptions }),
   ],

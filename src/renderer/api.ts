@@ -3,7 +3,7 @@ import type { Handlers } from '../main/monitor'
 
 declare global {
   interface Window {
-    openbillable: {
+    opentasklog: {
       platform: string
       pathForFile(file: File): string
       call(method: string, ...args: unknown[]): Promise<unknown>
@@ -15,5 +15,5 @@ declare global {
 type Client = { [K in keyof Handlers]: (...args: Parameters<Handlers[K]>) => Promise<ReturnType<Handlers[K]>> }
 
 export const api = new Proxy({} as Client, {
-  get: (_target, method: string) => (...args: unknown[]) => window.openbillable.call(method, ...args),
+  get: (_target, method: string) => (...args: unknown[]) => window.opentasklog.call(method, ...args),
 })

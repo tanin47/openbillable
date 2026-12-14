@@ -9,9 +9,9 @@ import type { SettingsStore } from './integrations'
 export const BACKUP_INTERVAL_MS = 30 * 60 * 1000
 export const BACKUPS_KEPT = 100
 
-const BACKUP_NAME = /^openbillable-backup-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z\.sqlite$/
+const BACKUP_NAME = /^(?:opentasklog|openbillable)-backup-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z\.sqlite$/
 
-const backupName = (date: Date) => `openbillable-backup-${date.toISOString().replaceAll(':', '-')}.sqlite`
+const backupName = (date: Date) => `opentasklog-backup-${date.toISOString().replaceAll(':', '-')}.sqlite`
 
 function backupTime(name: string): number | null {
   const m = BACKUP_NAME.exec(name)
@@ -59,7 +59,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     fs
       .readdirSync(dir)
       .filter((name) => BACKUP_NAME.test(name))
-      .sort()
+      .sort((a, b) => backupTime(a)! - backupTime(b)! || a.localeCompare(b))
 
   function writeBackup(dir: string) {
     if (!fs.existsSync(dir)) throw new Error(`The backup folder ${dir} can't be found`)
@@ -124,15 +124,15 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
   }
 
   function prepareRestore(file: string): string {
-    const copy = path.join(options.tempDir, `openbillable-restore-${Date.now()}.sqlite`)
+    const copy = path.join(options.tempDir, `opentasklog-restore-${Date.now()}.sqlite`)
     fs.copyFileSync(file, copy)
     const version = readVersion(copy)
     if (version === null || version > SCHEMA_VERSION) {
       removeDatabaseFiles(copy)
       throw new Error(
         version === null
-          ? `${path.basename(file)} isn't an OpenBillable backup`
-          : 'This backup was made by a newer version of OpenBillable. Update the app to restore it.',
+          ? `${path.basename(file)} isn't an OpenTasklog backup`
+          : 'This backup was made by a newer version of OpenTasklog. Update the app to restore it.',
       )
     }
     openDatabase(copy).close()

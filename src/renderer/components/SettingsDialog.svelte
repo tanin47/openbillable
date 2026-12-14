@@ -113,7 +113,7 @@
   }
 
   const showFolderLabel =
-    window.openbillable.platform === 'darwin' ? 'Show in Finder' : window.openbillable.platform === 'win32' ? 'Show in File Explorer' : 'Open folder'
+    window.opentasklog.platform === 'darwin' ? 'Show in Finder' : window.opentasklog.platform === 'win32' ? 'Show in File Explorer' : 'Open folder'
 
   async function showFolder() {
     backupError = null
@@ -157,7 +157,7 @@
       <section class="flex flex-col gap-2" data-testid="backup-box">
         <p class="text-xs opacity-60">
           Choose a folder that Google Drive, Dropbox, OneDrive, iCloud Drive or another service syncs, so your backups are stored in the
-          cloud too. OpenBillable saves a copy of your data there every 30 minutes while you make changes, and when you quit. It keeps
+          cloud too. OpenTasklog saves a copy of your data there every 30 minutes while you make changes, and when you quit. It keeps
           the latest 100 copies and deletes older ones.
         </p>
         {#if backup?.folder}

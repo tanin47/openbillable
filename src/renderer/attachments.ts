@@ -1,6 +1,6 @@
 import type { Attachment } from '../shared/types'
 
-export const attachmentUrl = (id: string) => `ob-attachment://files/${id}`
+export const attachmentUrl = (id: string) => `ot-attachment://files/${id}`
 
 export const isImage = (attachment: Attachment) => attachment.mimeType.startsWith('image/') && !attachment.missing
 

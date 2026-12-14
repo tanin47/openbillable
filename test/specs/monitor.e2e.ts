@@ -24,7 +24,7 @@ async function startTimer(title: string, minutesAgo: number) {
     await taskRow(title).$('[data-testid="task-start"]').click()
     await expect(byTestId('running-task')).toHaveText(title)
     await browser.electron.execute((_electron, ms) => {
-        const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+        const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
         const running = t.api.getRunning()!
         t.api.updateEntry(running.id, Date.now() - ms, null)
         t.monitor.tick()
@@ -35,14 +35,14 @@ async function startTimer(title: string, minutesAgo: number) {
 
 const simulateAway = (reason: string, awayMinutes: number) =>
     browser.electron.execute((_electron, r, ms) => {
-        const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+        const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
         t.monitor.markAway(Date.now() - ms, r)
         t.monitor.markBack(Date.now())
     }, reason, awayMinutes * MINUTE)
 
 const entriesOf = (title: string) =>
     browser.electron.execute((_electron, name) => {
-        const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+        const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
         const task = t.api.getData(0).tasks.find((x) => x.title === name)!
         return t.api.listEntries(task.id).map((e) => ({
             minutes: Math.round(((e.endedAt ?? Date.now()) - e.startedAt) / 60000),
@@ -51,7 +51,7 @@ const entriesOf = (title: string) =>
     }, title)
 
 const notifications = () =>
-    browser.electron.execute(() => (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest.notifications.map((n) => n.title))
+    browser.electron.execute(() => (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest.notifications.map((n) => n.title))
 
 describe('Away detection', () => {
     beforeEach(resetApp)
@@ -98,7 +98,7 @@ describe('Away detection', () => {
     it('detects idle time from the system idle clock', async () => {
         await startTimer('Idle task', 60)
         await browser.electron.execute(() => {
-            const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+            const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
             t.monitor.checkIdle(5 * 60)
             t.monitor.checkIdle(12 * 60)
             t.monitor.checkIdle(0)
@@ -145,14 +145,14 @@ describe('Long-running reminder', () => {
         expect(await notifications()).toEqual([])
 
         await browser.electron.execute((_electron, ms) => {
-            const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+            const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
             t.monitor.tick(Date.now() + ms)
             t.monitor.tick(Date.now() + ms)
         }, 15 * MINUTE)
         expect(await notifications()).toEqual(['Timer still running'])
 
         await browser.electron.execute((_electron, ms) => {
-            const t = (globalThis as unknown as { openbillableTest: TestHooks }).openbillableTest
+            const t = (globalThis as unknown as { opentasklogTest: TestHooks }).opentasklogTest
             t.monitor.tick(Date.now() + ms)
         }, 4 * 60 * MINUTE + 15 * MINUTE)
         expect(await notifications()).toEqual(['Timer still running', 'Timer still running'])
@@ -171,7 +171,7 @@ describe('Dock badge', () => {
         expect(await badge()).toMatch(/^1:30:0\d$/)
 
         const later = await browser.electron.execute(() => {
-            const t = (globalThis as unknown as { openbillableTest: { monitor: { updateBadge(now: number): void } } }).openbillableTest
+            const t = (globalThis as unknown as { opentasklogTest: { monitor: { updateBadge(now: number): void } } }).opentasklogTest
             t.monitor.updateBadge(Date.now() + 75 * 1000)
             return true
         })

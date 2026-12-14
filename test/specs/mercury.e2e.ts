@@ -9,13 +9,13 @@ type FakeMercury = {
 
 const mercuryState = () =>
     browser.electron.execute(
-        () => (globalThis as unknown as { openbillableTest: { mercury: { state: FakeMercury } } }).openbillableTest.mercury.state,
+        () => (globalThis as unknown as { opentasklogTest: { mercury: { state: FakeMercury } } }).opentasklogTest.mercury.state,
     )
 
 const failMercuryWith = (status: number, body: unknown) =>
     browser.electron.execute(
         (_electron, s, b) => {
-            (globalThis as unknown as { openbillableTest: { mercury: { state: FakeMercury } } }).openbillableTest.mercury.state.failWith = {
+            (globalThis as unknown as { opentasklogTest: { mercury: { state: FakeMercury } } }).opentasklogTest.mercury.state.failWith = {
                 status: s,
                 body: b,
             }

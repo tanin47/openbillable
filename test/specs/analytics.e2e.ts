@@ -5,7 +5,7 @@ import { addProject, addTask, byTestId, openDialog, openSettings, resetApp, task
 
 type TrackedEvent = { event: string; props?: Record<string, string | number | boolean> }
 type TestHooks = {
-    openbillableTest: {
+    opentasklogTest: {
         events: TrackedEvent[]
         api: { getRunning(): { id: string; startedAt: number } | null; updateEntry(id: string, startedAt: number, endedAt: null): void }
         pdf: { path: string }
@@ -13,7 +13,7 @@ type TestHooks = {
     }
 }
 
-const events = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.events)
+const events = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).opentasklogTest.events)
 
 const expectEvent = (event: string, props?: TrackedEvent['props']) =>
     browser.waitUntil(async () => (await events()).some((e) => e.event === event && JSON.stringify(e.props) === JSON.stringify(props)), {
@@ -22,7 +22,7 @@ const expectEvent = (event: string, props?: TrackedEvent['props']) =>
 
 const backdateRunningTimer = (minutes: number) =>
     browser.electron.execute((_electron, m) => {
-        const { api } = (globalThis as unknown as TestHooks).openbillableTest
+        const { api } = (globalThis as unknown as TestHooks).opentasklogTest
         const running = api.getRunning()!
         api.updateEntry(running.id, running.startedAt - m * 60000, null)
     }, minutes)
@@ -62,7 +62,7 @@ describe('Analytics', () => {
         const file = path.resolve('test/data/analytics-e2e.pdf')
         fs.mkdirSync(path.dirname(file), { recursive: true })
         await browser.electron.execute((_electron, f) => {
-            (globalThis as unknown as TestHooks).openbillableTest.pdf.path = f
+            (globalThis as unknown as TestHooks).opentasklogTest.pdf.path = f
         }, file)
 
         await byTestId('nav-invoices').click()
@@ -101,7 +101,7 @@ describe('Analytics', () => {
         const dir = path.resolve('test/data/backups', `analytics-${Date.now()}`)
         fs.mkdirSync(dir, { recursive: true })
         await browser.electron.execute((_electron, d) => {
-            (globalThis as unknown as TestHooks).openbillableTest.backup.folder = d
+            (globalThis as unknown as TestHooks).opentasklogTest.backup.folder = d
         }, dir)
 
         await openSettings('backup')

@@ -5,7 +5,7 @@ import { $, $$, browser, expect } from '@wdio/globals'
 import { addTask, byTestId, openDialog, openTask, resetApp, setInput, taskRow } from '../pageobjects/app.ts'
 
 type TestHooks = {
-    openbillableTest: {
+    opentasklogTest: {
         attachments: { savePath: string; opened: string[] }
         backup: { folder: string; file: string }
     }
@@ -22,11 +22,11 @@ const sha256 = (data: Buffer | string) => createHash('sha256').update(data).dige
 const attachment = (name: string) => $(`[data-testid="attachment"][data-name="${name}"]`)
 const fileRow = (name: string) => $(`[data-testid="file-row"][data-name="${name}"]`)
 
-const openedFiles = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.attachments.opened)
+const openedFiles = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).opentasklogTest.attachments.opened)
 
 const setSavePath = (file: string) =>
     browser.electron.execute((_electron, f) => {
-        (globalThis as unknown as TestHooks).openbillableTest.attachments.savePath = f
+        (globalThis as unknown as TestHooks).opentasklogTest.attachments.savePath = f
     }, file)
 
 async function attach(...files: string[]) {
@@ -106,7 +106,7 @@ describe('Attachments', () => {
         await attach(writeFile('scan.tiff', TIFF))
         await expect(attachment('scan.tiff')).toBeDisplayed()
 
-        const platform = await browser.execute(() => window.openbillable.platform)
+        const platform = await browser.execute(() => window.opentasklog.platform)
         if (platform === 'linux') {
             await expect(attachment('scan.tiff').$('[data-testid="attachment-thumbnail"]')).not.toBeExisting()
         } else {
@@ -214,7 +214,7 @@ describe('Attachments', () => {
         const backups = path.join(dir, 'backups')
         fs.mkdirSync(backups)
         await browser.electron.execute((_electron, f) => {
-            (globalThis as unknown as TestHooks).openbillableTest.backup.folder = f
+            (globalThis as unknown as TestHooks).opentasklogTest.backup.folder = f
         }, backups)
         await addTask('Write report')
         await openTask('Write report')
@@ -224,10 +224,10 @@ describe('Attachments', () => {
         await openDialog('open-settings', 'settings-dialog')
         await byTestId('backup-choose').click()
         await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
-        expect(fs.readFileSync(path.join(backups, 'openbillable-attachments', sha256(content)), 'utf8')).toBe(content)
+        expect(fs.readFileSync(path.join(backups, 'opentasklog-attachments', sha256(content)), 'utf8')).toBe(content)
         const [backup] = fs.readdirSync(backups).filter((n) => n.endsWith('.sqlite'))
         await browser.electron.execute((_electron, f) => {
-            (globalThis as unknown as TestHooks).openbillableTest.backup.file = f
+            (globalThis as unknown as TestHooks).opentasklogTest.backup.file = f
         }, path.join(backups, backup))
         await byTestId('settings-dialog').$('button=Cancel').click()
 
@@ -243,5 +243,26 @@ describe('Attachments', () => {
         await openTask('Write report')
         await expect(attachment('notes.txt').$('[data-testid="attachment-size"]')).toHaveText(`${Buffer.byteLength(content)} B`)
         expect(fs.readFileSync(path.join(STORE, sha256(content)), 'utf8')).toBe(content)
+    })
+
+    it('moves attachments backed up under the old name', async () => {
+        const content = `old backup ${unique}`
+        const backups = path.join(dir, 'backups')
+        fs.mkdirSync(path.join(backups, 'openbillable-attachments'), { recursive: true })
+        fs.writeFileSync(path.join(backups, 'openbillable-attachments', 'old-file'), 'old')
+        await browser.electron.execute((_electron, f) => {
+            (globalThis as unknown as TestHooks).opentasklogTest.backup.folder = f
+        }, backups)
+        await addTask('Write report')
+        await openTask('Write report')
+        await attach(writeFile('notes.txt', content))
+        await expect(attachment('notes.txt')).toBeDisplayed()
+
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('backup-choose').click()
+        await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
+        expect(fs.existsSync(path.join(backups, 'openbillable-attachments'))).toBe(false)
+        expect(fs.readFileSync(path.join(backups, 'opentasklog-attachments', 'old-file'), 'utf8')).toBe('old')
+        expect(fs.readFileSync(path.join(backups, 'opentasklog-attachments', sha256(content)), 'utf8')).toBe(content)
     })
 })

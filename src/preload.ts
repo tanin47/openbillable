@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
-contextBridge.exposeInMainWorld('openbillable', {
+contextBridge.exposeInMainWorld('opentasklog', {
   platform: process.platform,
   pathForFile: (file: File) => webUtils.getPathForFile(file),
   call: (method: string, ...args: unknown[]) => ipcRenderer.invoke('api', method, args),

@@ -365,7 +365,7 @@ describe('Invoices', () => {
         fs.mkdirSync(path.dirname(file), { recursive: true })
         fs.rmSync(file, { force: true })
         await browser.electron.execute((_electron, f) => {
-            (globalThis as unknown as { openbillableTest: { pdf: { path: string } } }).openbillableTest.pdf.path = f
+            (globalThis as unknown as { opentasklogTest: { pdf: { path: string } } }).opentasklogTest.pdf.path = f
         }, file)
 
         await newInvoice()
@@ -436,7 +436,7 @@ describe('Invoices', () => {
                 addTasksToInvoice(invoiceId: string, taskIds: string[]): void
                 getInvoice(id: string): { items: { description: string }[] }
             }
-            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const api = (globalThis as unknown as { opentasklogTest: { api: Api } }).opentasklogTest.api
             const at = (y: number, m: number, d: number, h: number) => new Date(y, m - 1, d, h).getTime()
             const task = (title: string, entries: [number, number][]) => {
                 const id = api.createTask(title, null)
@@ -474,7 +474,7 @@ describe('Invoices', () => {
                 addTasksToInvoice(invoiceId: string, taskIds: string[]): void
                 getInvoice(id: string): { items: unknown[] }
             }
-            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const api = (globalThis as unknown as { opentasklogTest: { api: Api } }).opentasklogTest.api
             const invoice = api.createInvoice('2026-03-10', null)
             let error = ''
             try {

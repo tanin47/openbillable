@@ -5,7 +5,7 @@ describe('App', () => {
     beforeEach(resetApp)
 
     it('opens on an empty Inbox', async () => {
-        await expect(browser).toHaveTitle('OpenBillable')
+        await expect(browser).toHaveTitle('OpenTasklog')
         await expect(byTestId('view-title')).toHaveText('Inbox')
         await expect(byTestId('open-tasks')).toHaveText('No open tasks')
         await expect(byTestId('no-timer')).toBeDisplayed()
@@ -13,6 +13,6 @@ describe('App', () => {
 
     it('reports the app name from the main process', async () => {
         const name = await browser.electron.execute((electron) => electron.app.getName())
-        expect(name).toBe('openbillable')
+        expect(name).toBe('opentasklog')
     })
 })
