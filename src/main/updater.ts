@@ -33,7 +33,7 @@ export function startAutoUpdater() {
   if (process.platform !== 'darwin' && process.platform !== 'win32') return
 
   try {
-    autoUpdater.setFeedURL({ url: `https://update.electronjs.org/tanin47/openbillable/${process.platform}-${process.arch}/${app.getVersion()}` })
+    autoUpdater.setFeedURL({ url: `https://update.electronjs.org/tanin47/opentasklog/${process.platform}-${process.arch}/${app.getVersion()}` })
   } catch (e) {
     console.error('Setting up updates failed', e)
     return
@@ -52,8 +52,8 @@ export function startAutoUpdater() {
       buttons: ['Restart', 'Later'],
       defaultId: 0,
       cancelId: 1,
-      message: `${releaseName || 'A new version of OpenBillable'} is ready to install`,
-      detail: 'Restart OpenBillable to finish updating. Otherwise, it updates the next time you quit.',
+      message: `${releaseName || 'A new version of OpenTasklog'} is ready to install`,
+      detail: 'Restart OpenTasklog to finish updating. Otherwise, it updates the next time you quit.',
     })
     if (response === 0) autoUpdater.quitAndInstall()
   })

@@ -45,7 +45,7 @@
     untrack(() => app.recordLocation(view, taskId))
   })
 
-  const mac = window.openbillable.platform === 'darwin'
+  const mac = window.opentasklog.platform === 'darwin'
 
   function onkeydown(e: KeyboardEvent) {
     const editing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement

@@ -8,6 +8,7 @@ import { createApi } from './api'
 import { ATTACHMENT_SCHEME, createAttachments } from './attachments'
 import { BACKUP_INTERVAL_MS, createBackups } from './backup'
 import { openDatabase } from './database'
+import { migrateLegacyUserData } from './legacy'
 import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
 import { createMonitor, type Handlers, type MonitorHost } from './monitor'
@@ -106,7 +107,8 @@ app.whenReady().then(async () => {
   if (squirrelEvent) return
 
   const dbArg = process.argv.find((arg) => arg.startsWith('--db='))
-  const dbPath = dbArg ? dbArg.slice('--db='.length) : path.join(app.getPath('userData'), 'openbillable.sqlite')
+  if (!dbArg) migrateLegacyUserData(app.getPath('appData'), app.getPath('userData'))
+  const dbPath = dbArg ? dbArg.slice('--db='.length) : path.join(app.getPath('userData'), 'opentasklog.sqlite')
   const testing = dbPath === ':memory:'
   const db = openDatabase(dbPath)
   const api = createApi(db)
@@ -143,7 +145,7 @@ app.whenReady().then(async () => {
     dir: attachmentsArg
       ? attachmentsArg.slice('--attachments='.length)
       : testing
-        ? path.join(app.getPath('temp'), 'openbillable-test-attachments')
+        ? path.join(app.getPath('temp'), 'opentasklog-test-attachments')
         : path.join(app.getPath('userData'), 'attachments'),
     tempDir: app.getPath('temp'),
     async openFile(file) {
@@ -193,7 +195,7 @@ app.whenReady().then(async () => {
         title: 'Choose a backup to restore',
         defaultPath,
         properties: ['openFile' as const],
-        filters: [{ name: 'OpenBillable backup', extensions: ['sqlite'] }],
+        filters: [{ name: 'OpenTasklog backup', extensions: ['sqlite'] }],
       }
       const win = dialogWindow()
       const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
@@ -205,7 +207,7 @@ app.whenReady().then(async () => {
       return ''
     },
     tempDir: app.getPath('temp'),
-    beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'openbillable-before-restore.sqlite'),
+    beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'opentasklog-before-restore.sqlite'),
     attachments,
     onRestored: () => monitor.reset(),
   })
@@ -250,7 +252,7 @@ app.whenReady().then(async () => {
 
   if (testing) {
     Object.assign(globalThis, {
-      openbillableTest: {
+      opentasklogTest: {
         api,
         monitor,
         notifications,

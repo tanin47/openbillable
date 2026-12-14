@@ -1,6 +1,6 @@
-# Developing OpenBillable
+# Developing OpenTasklog
 
-OpenBillable is an [Electron](https://www.electronjs.org) app built with [Electron Forge](https://www.electronforge.io) and webpack. The UI is written in [Svelte 5](https://svelte.dev) with [Tailwind CSS](https://tailwindcss.com) and [daisyUI](https://daisyui.com). Data is stored in SQLite through Node's built-in `node:sqlite`.
+OpenTasklog is an [Electron](https://www.electronjs.org) app built with [Electron Forge](https://www.electronforge.io) and webpack. The UI is written in [Svelte 5](https://svelte.dev) with [Tailwind CSS](https://tailwindcss.com) and [daisyUI](https://daisyui.com). Data is stored in SQLite through Node's built-in `node:sqlite`.
 
 ## Prerequisites
 
@@ -37,9 +37,9 @@ By default the app stores its data in Electron's `userData` folder, which is nam
 
 | OS | Database |
 | --- | --- |
-| Mac | `~/Library/Application Support/openbillable/openbillable.sqlite` |
-| Windows | `%APPDATA%\openbillable\openbillable.sqlite` |
-| Linux | `~/.config/openbillable/openbillable.sqlite` |
+| Mac | `~/Library/Application Support/opentasklog/opentasklog.sqlite` |
+| Windows | `%APPDATA%\opentasklog\opentasklog.sqlite` |
+| Linux | `~/.config/opentasklog/opentasklog.sqlite` |
 
 The Mercury settings are saved next to it in `integrations.json`. To use a different database, pass `--db`:
 
@@ -100,9 +100,9 @@ npm run make
 
 This builds unsigned installers for the current platform into `out/make`. Signed builds for users come from the release workflows below.
 
-On a Mac with the Developer ID certificate in the keychain, `npm run make:darwin` builds the signed `.dmg` and `.zip` for both Apple silicon (`arm64`) and Intel (`x64`). The Release workflow runs the same script. It notarizes with the `openbillable-notary` keychain profile, or with `APPLE_EMAIL` and `APPLE_APP_SPECIFIC_PASSWORD` when they're set. Set `NOTARIZE=0` to skip notarizing.
+On a Mac with the Developer ID certificate in the keychain, `npm run make:darwin` builds the signed `.dmg` and `.zip` for both Apple silicon (`arm64`) and Intel (`x64`). The Release workflow runs the same script. It notarizes with the `opentasklog-notary` keychain profile, or with `APPLE_EMAIL` and `APPLE_APP_SPECIFIC_PASSWORD` when they're set. Set `NOTARIZE=0` to skip notarizing.
 
-`npm run make:app-store` builds the Mac App Store version into `out/OpenBillable.pkg`. It's a universal app that runs in the App Sandbox, so its data lives in `~/Library/Containers/tanin.openbillable/`. It's signed with the `3rd Party Mac Developer Application` and `Installer` certificates and needs the App Store provisioning profile at `assets/embedded.provisionprofile`. The TestFlight workflow runs the same script.
+`npm run make:app-store` builds the Mac App Store version into `out/OpenTasklog.pkg`. It's a universal app that runs in the App Sandbox, so its data lives in `~/Library/Containers/tanin.opentasklog/`. It's signed with the `3rd Party Mac Developer Application` and `Installer` certificates and needs the App Store provisioning profile at `assets/embedded.provisionprofile`. The TestFlight workflow runs the same script.
 
 ## Releasing
 
@@ -114,7 +114,7 @@ On a Mac with the Developer ID certificate in the keychain, `npm run make:darwin
    npm version 0.2.0 --no-git-tag-version
    ```
 
-2. Create a GitHub release whose tag is that version with a `v` in front, either on the [releases page](https://github.com/tanin47/openbillable/releases/new) or with `gh`:
+2. Create a GitHub release whose tag is that version with a `v` in front, either on the [releases page](https://github.com/tanin47/opentasklog/releases/new) or with `gh`:
 
    ```sh
    gh release create v0.2.0 --target main --generate-notes

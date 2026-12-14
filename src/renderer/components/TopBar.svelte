@@ -3,7 +3,7 @@
 
   let { sidebarCollapsed, onexpand }: { sidebarCollapsed: boolean; onexpand: () => void } = $props()
 
-  const mac = window.openbillable.platform === 'darwin'
+  const mac = window.opentasklog.platform === 'darwin'
 
   function label(view: View): { text: string; icon: string | null; color: string | null; count?: number } {
     if (view.kind === 'inbox') return { text: 'Inbox', icon: 'ph-tray', color: null }

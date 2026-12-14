@@ -3,12 +3,12 @@ import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
 import { addTask, byTestId, openDialog, resetApp, taskRow } from '../pageobjects/app.ts'
 
-type TestHooks = { openbillableTest: { backup: { folder: string; file: string; opened: string[] }; backups: { tick(): void } } }
+type TestHooks = { opentasklogTest: { backup: { folder: string; file: string; opened: string[] }; backups: { tick(): void } } }
 
 const setBackupPaths = (folder: string, file = '') =>
     browser.electron.execute(
         (_electron, f, b) => {
-            const backup = (globalThis as unknown as TestHooks).openbillableTest.backup
+            const backup = (globalThis as unknown as TestHooks).opentasklogTest.backup
             backup.folder = f
             backup.file = b
         },
@@ -16,15 +16,15 @@ const setBackupPaths = (folder: string, file = '') =>
         file,
     )
 
-const openedFolders = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.backup.opened)
+const openedFolders = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).opentasklogTest.backup.opened)
 
-const tick = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).openbillableTest.backups.tick())
+const tick = () => browser.electron.execute(() => (globalThis as unknown as TestHooks).opentasklogTest.backups.tick())
 
 const backupsIn = (dir: string) =>
     fs
         .readdirSync(dir)
-        .filter((name) => name.startsWith('openbillable-backup-'))
-        .sort()
+        .filter((name) => /^(opentasklog|openbillable)-backup-/.test(name))
+        .sort((a, b) => a.slice(a.indexOf('-backup-')).localeCompare(b.slice(b.indexOf('-backup-'))))
 
 async function chooseFolder() {
     await openDialog('open-settings', 'settings-dialog')
@@ -83,8 +83,11 @@ describe('Backups', () => {
         expect(backupsIn(dir).length).toBe(2)
     })
 
-    it('keeps the latest 100 copies', async () => {
-        const old = Array.from({ length: 105 }, (_, i) => `openbillable-backup-2020-01-01T00-00-00.${String(i).padStart(3, '0')}Z.sqlite`)
+    it('keeps the latest 100 copies, including ones made under the old name', async () => {
+        const old = Array.from(
+            { length: 105 },
+            (_, i) => `${i % 2 ? 'opentasklog' : 'openbillable'}-backup-2020-01-01T00-00-00.${String(i).padStart(3, '0')}Z.sqlite`,
+        )
         for (const name of old) fs.writeFileSync(path.join(dir, name), '')
         fs.writeFileSync(path.join(dir, 'notes.txt'), '')
 
@@ -124,7 +127,7 @@ describe('Backups', () => {
 
         await openDialog('open-settings', 'settings-dialog')
         await byTestId('backup-restore').click()
-        await expect(byTestId('backup-error')).toHaveText("notes.sqlite isn't an OpenBillable backup")
+        await expect(byTestId('backup-error')).toHaveText("notes.sqlite isn't an OpenTasklog backup")
         await expect(byTestId('backup-restore-confirm')).not.toBeExisting()
     })
 

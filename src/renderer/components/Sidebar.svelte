@@ -4,7 +4,7 @@
 
   let { width, oncollapse }: { width: number; oncollapse: () => void } = $props()
 
-  const mac = window.openbillable.platform === 'darwin'
+  const mac = window.opentasklog.platform === 'darwin'
   const isActive = (view: View) => sameView(app.view, view)
 </script>
 

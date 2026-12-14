@@ -1,5 +1,5 @@
 {
-  "name": "openbillable",
+  "name": "opentasklog",
   "version": "0.5.0",
   "description": "Free, open-source, offline-first time tracker and invoicing desktop app for consultants. Sync via your own cloud and invoice through Mercury, FreshBooks, QuickBooks Online, Xero, Zoho Invoice, Wave, and more.",
   "keywords": [
@@ -18,13 +18,13 @@
     "wave",
     "open-source"
   ],
-  "homepage": "https://github.com/tanin47/openbillable#readme",
+  "homepage": "https://github.com/tanin47/opentasklog#readme",
   "bugs": {
-    "url": "https://github.com/tanin47/openbillable/issues"
+    "url": "https://github.com/tanin47/opentasklog/issues"
   },
   "repository": {
     "type": "git",
-    "url": "git+ssh://git@github.com/tanin47/openbillable.git"
+    "url": "git+ssh://git@github.com/tanin47/opentasklog.git"
   },
   "license": "MIT",
   "author": "tanin47",

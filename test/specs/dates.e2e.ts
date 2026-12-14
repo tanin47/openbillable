@@ -160,7 +160,7 @@ describe('Task dates', () => {
         await addTask('Invalid dates')
         const errors = await browser.electron.execute((_electron, start, due) => {
             type Api = { getData(w: number): { tasks: { id: string }[] }; updateTask(id: string, patch: object): void }
-            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const api = (globalThis as unknown as { opentasklogTest: { api: Api } }).opentasklogTest.api
             const id = api.getData(0).tasks[0].id
             const attempt = (patch: object) => {
                 try {
@@ -318,7 +318,7 @@ describe('Repeating tasks', () => {
                 createTask(title: string, projectId: null): string
                 updateTask(id: string, patch: object): void
             }
-            const api = (globalThis as unknown as { openbillableTest: { api: Api } }).openbillableTest.api
+            const api = (globalThis as unknown as { opentasklogTest: { api: Api } }).opentasklogTest.api
             const open = (title: string) => api.getData(0).tasks.find((t) => t.title === title && !t.doneAt)!
             const series = (title: string, dueDate: string, repeat: object, count: number) => {
                 const id = api.createTask(title, null)

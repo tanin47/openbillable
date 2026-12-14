@@ -61,10 +61,10 @@ export const config: WebdriverIO.Config = {
         // see https://webdriver.io/docs/desktop-testing/electron/configuration/#service-options
         'wdio:electronServiceOptions': {
             appBinaryPath: process.platform === 'darwin'
-                ? path.join(__dirname, 'out', `OpenBillable-darwin-${process.arch}`, 'OpenBillable.app', 'Contents', 'MacOS', 'OpenBillable')
+                ? path.join(__dirname, 'out', `OpenTasklog-darwin-${process.arch}`, 'OpenTasklog.app', 'Contents', 'MacOS', 'OpenTasklog')
                 : process.platform === 'linux'
-                    ? path.join(__dirname, 'out', `OpenBillable-linux-${process.arch}`, 'OpenBillable')
-                    : path.join(__dirname, 'out', `OpenBillable-win32-${process.arch}`, 'OpenBillable.exe'),
+                    ? path.join(__dirname, 'out', `OpenTasklog-linux-${process.arch}`, 'OpenTasklog')
+                    : path.join(__dirname, 'out', `OpenTasklog-win32-${process.arch}`, 'OpenTasklog.exe'),
             appArgs: ['--db=:memory:', `--attachments=${path.join(__dirname, 'test', 'data', 'attachments')}`]
         }
     }],
