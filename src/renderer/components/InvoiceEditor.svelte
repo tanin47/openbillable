@@ -222,7 +222,7 @@
           </button>
         </div>
       {:else}
-        <button class="btn btn-ghost btn-xs self-start opacity-70" data-testid="invoice-logo-add" onclick={() => logoInput?.click()}>
+        <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer" data-testid="invoice-logo-add" onclick={() => logoInput?.click()}>
           <i class="ph ph-image text-sm"></i>Add logo
         </button>
       {/if}

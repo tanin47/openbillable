@@ -17,6 +17,12 @@
 
 - Avoid the primary color (`btn-primary`, `text-primary`, `bg-primary`, …). In the sunset theme it's a bright orange that is too loud. Prefer low-key, neutral styles such as `btn-ghost`, base colors and opacity.
 
+## Buttons
+
+- For small secondary actions that read like a label and sit on their own under other content (e.g. "+ Start date", "Add time manually", "Completed · 3"), use a `<button>` styled as a text link instead of a ghost button, so it has no padding and lines up with the content above: `inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer`. Don't add `hover:underline` because it underlines the icon too.
+- Keep `btn btn-ghost` for real buttons: dialog actions, side-by-side pairs like Delete/Cancel, toolbars and icon buttons.
+- Don't use `btn-link`: it still has button padding and uses the primary color.
+
 ## Icons
 
 - Use [Phosphor icons](https://phosphoricons.com) via the icon font in `src/renderer/assets/phosphor`, e.g. `<i class="ph ph-file-csv"></i>`. Only the regular weight (`ph`) is loaded, imported in `src/renderer/index.svelte`. Size icons with font-size utilities (`text-base`) and color them with text color utilities. Don't hand-write SVG icons or use text glyphs like `✕`/`+`.

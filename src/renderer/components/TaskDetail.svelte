@@ -135,7 +135,7 @@
     {#if adding}
       <EntryForm startedAt={Date.now() - 3600000} endedAt={Date.now()} onsave={add} oncancel={() => (adding = false)} />
     {:else}
-      <button class="btn btn-ghost btn-xs mt-1 opacity-70" data-testid="add-entry" onclick={() => (adding = true)}>
+      <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer mt-1" data-testid="add-entry" onclick={() => (adding = true)}>
         <i class="ph ph-plus text-base"></i>Add time manually
       </button>
     {/if}

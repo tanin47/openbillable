@@ -91,7 +91,7 @@
   </div>
 
   {#if doneTasks.length}
-    <button class="btn btn-ghost btn-xs mt-4 opacity-60" data-testid="toggle-done" onclick={() => (showDone = !showDone)}>
+    <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer mt-4" data-testid="toggle-done" onclick={() => (showDone = !showDone)}>
       <i class={['ph text-base', showDone ? 'ph-caret-down' : 'ph-caret-right']}></i>Completed · {doneTasks.length}
     </button>
     {#if showDone}
