@@ -5,6 +5,7 @@
   import { formatDay, formatTime } from '../format'
   import { COMING_SOON_PROVIDERS } from '../providers'
   import { app, errorMessage } from '../state.svelte'
+  import { applyTheme, loadTheme, THEMES, type Theme } from '../theme'
 
   let dialog: HTMLDialogElement
   let apiKey = $state('')
@@ -17,6 +18,12 @@
   let backupError = $state<string | null>(null)
   let restoring = $state<BackupFile | null>(null)
   let expanded = $state<string | null>('mercury')
+  let theme = $state<Theme>(loadTheme())
+
+  function chooseTheme(next: Theme) {
+    theme = next
+    applyTheme(next)
+  }
 
   const mercury = $derived(app.integrations?.mercury)
 
@@ -134,7 +141,7 @@
     <h3 class="font-semibold text-base">Settings</h3>
 
     <div class="tabs tabs-border -mt-2">
-      {#each [{ id: 'backup', name: 'Backup', icon: 'ph-cloud-arrow-up' }, { id: 'invoicing', name: 'Invoicing', icon: 'ph-receipt' }] as const as tab (tab.id)}
+      {#each [{ id: 'backup', name: 'Backup', icon: 'ph-cloud-arrow-up' }, { id: 'invoicing', name: 'Invoicing', icon: 'ph-receipt' }, { id: 'appearance', name: 'Appearance', icon: 'ph-palette' }] as const as tab (tab.id)}
         <button
           type="button"
           class={['tab gap-2', app.settingsTab === tab.id && 'tab-active']}
@@ -212,6 +219,30 @@
             </button>
           </div>
         {/if}
+      </section>
+
+    {:else if app.settingsTab === 'appearance'}
+      <section class="flex flex-col gap-2" data-testid="appearance-box">
+        <span class="text-xs opacity-80">Theme</span>
+        <div class="grid grid-cols-3 gap-2 max-h-80 overflow-y-auto">
+          {#each THEMES as name (name)}
+            <button
+              type="button"
+              data-theme={name}
+              class={['rounded-box bg-base-100 text-base-content border-2 px-2 py-1.5 flex items-center gap-2 text-left text-xs', theme === name ? 'border-base-content' : 'border-transparent']}
+              data-testid={`theme-${name}`}
+              onclick={() => chooseTheme(name)}
+            >
+              <span class="flex-1 truncate">{name}</span>
+              <span class="flex gap-0.5">
+                <span class="w-1.5 h-3 rounded-sm bg-primary"></span>
+                <span class="w-1.5 h-3 rounded-sm bg-secondary"></span>
+                <span class="w-1.5 h-3 rounded-sm bg-accent"></span>
+                <span class="w-1.5 h-3 rounded-sm bg-neutral"></span>
+              </span>
+            </button>
+          {/each}
+        </div>
       </section>
 
     {:else}
