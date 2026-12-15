@@ -40,7 +40,7 @@
       onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
     />
   </div>
-  <span class={['flex-1 min-w-0 break-words leading-6', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
+  <span class={['flex-1 min-w-24 truncate leading-6', task.doneAt && 'line-through opacity-50']} title={task.title} data-testid="task-title">{task.title}</span>
   <div class="h-6 flex items-center gap-2 shrink-0 whitespace-nowrap">
     {#if blockers.length && !task.doneAt}
       <span class="badge badge-sm badge-ghost gap-1 text-warning" title={blockers.map((b) => b.text).join('\n')} data-testid="task-blocked">
