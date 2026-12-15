@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
-import { openDatabase, transaction } from './database'
+import { isJMigrateTable, openDatabase, schemaVersion, transaction } from './database'
 
 export const DATA_FORMAT = 'opentasklog'
 
@@ -21,9 +21,9 @@ export class InvalidDataFile extends Error {}
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const tableNames = (db: DatabaseSync) =>
-  (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map(
-    (t) => t.name,
-  )
+  (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[])
+    .map((t) => t.name)
+    .filter((name) => !isJMigrateTable(name))
 
 const columnNames = (db: DatabaseSync, table: string) =>
   (db.prepare(`PRAGMA table_info("${table}")`).all() as { name: string }[]).map((c) => c.name)
@@ -33,8 +33,7 @@ export function readTables(db: DatabaseSync): Record<string, Row[]> {
 }
 
 export function writeDataFile(file: string, db: DatabaseSync, appVersion: string, attachmentFiles: { sha256: string; path: string }[] = []) {
-  const { user_version: schemaVersion } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-  const data: DataFile = { format: DATA_FORMAT, schemaVersion, appVersion, exportedAt: new Date().toISOString(), tables: readTables(db) }
+  const data: DataFile = { format: DATA_FORMAT, schemaVersion: schemaVersion(db), appVersion, exportedAt: new Date().toISOString(), tables: readTables(db) }
   const json = JSON.stringify(data, null, 2)
   const fd = fs.openSync(file, 'w')
   try {
@@ -77,8 +76,8 @@ export function readDataFile(file: string): DataFile {
   return data as unknown as DataFile
 }
 
-export function buildDatabase(data: DataFile, file: string) {
-  const db = openDatabase(file, data.schemaVersion)
+export async function buildDatabase(data: DataFile, file: string) {
+  const db = await openDatabase(file, false, data.schemaVersion)
   try {
     db.exec('PRAGMA foreign_keys = OFF')
     const known = new Set(tableNames(db))
@@ -105,5 +104,6 @@ export function buildDatabase(data: DataFile, file: string) {
   } finally {
     db.close()
   }
-  openDatabase(file).close()
+  const migrated = await openDatabase(file, false)
+  migrated.close()
 }

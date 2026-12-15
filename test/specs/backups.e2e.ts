@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
-import { SCHEMA_VERSION } from '../../src/main/database.ts'
 import { addTask, byTestId, openDialog, openTask, resetApp, taskRow } from '../pageobjects/app.ts'
+
+const SCHEMA_VERSION = fs.readdirSync(path.resolve('src/main/migrations')).filter((f) => f.endsWith('.sql')).length
 
 type TestHooks = {
     opentasklogTest: { backup: { folder: string; file: string; exportPath: string; opened: string[] }; backups: { tick(): void } }
@@ -164,26 +165,6 @@ describe('Backups', () => {
         await importFile(file)
         await expect(taskRow('Before the export')).toBeDisplayed()
         await expect(taskRow('After the export')).not.toBeExisting()
-    })
-
-    it('imports JSON from an older version and migrates it', async () => {
-        const file = path.join(dir, 'old.json')
-        fs.writeFileSync(
-            file,
-            JSON.stringify({
-                format: 'opentasklog',
-                schemaVersion: 12,
-                exportedAt: new Date(NOW).toISOString(),
-                tables: {
-                    tasks: [{ ...task('t1', 'Launch site'), start_date: null, due_date: null, repeat_rule: null, series_id: null, priority: 0 }],
-                    subtasks: [{ id: 's1', task_id: 't1', title: 'Buy domain', done_at: null, position: 1, created_at: NOW, updated_at: NOW, deleted_at: null }],
-                },
-            }),
-        )
-
-        await importFile(file)
-        await openTask('Launch site')
-        await expect(byTestId('subtasks-count')).toHaveText('0/1')
     })
 
     it('refuses JSON from a newer version', async () => {

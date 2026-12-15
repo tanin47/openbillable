@@ -4,7 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
 import type { BackupFile, BackupStatus } from '../shared/types'
 import { buildDatabase, InvalidDataFile, readDataFile, writeDataFile } from './dataFile'
-import { SCHEMA_VERSION, transaction } from './database'
+import { isJMigrateTable, SCHEMA_VERSION, transaction } from './database'
 import type { SettingsStore } from './integrations'
 
 export const BACKUP_INTERVAL_MS = 30 * 60 * 1000
@@ -115,12 +115,12 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     pending = null
   }
 
-  function prepareRestore(file: string): { copy: string; createdAt: number; files?: Record<string, string> } {
+  async function prepareRestore(file: string): Promise<{ copy: string; createdAt: number; files?: Record<string, string> }> {
     const copy = path.join(options.tempDir, `opentasklog-restore-${Date.now()}.sqlite`)
     try {
       const data = readDataFile(file)
       if (data.schemaVersion > SCHEMA_VERSION) throw new Error('This backup was made by a newer version of OpenTasklog. Update the app to restore it.')
-      buildDatabase(data, copy)
+      await buildDatabase(data, copy)
       return { copy, createdAt: Date.parse(data.exportedAt), files: data.attachmentFiles }
     } catch (e) {
       removeDatabaseFiles(copy)
@@ -147,7 +147,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     try {
       transaction(db, () => {
         const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]
-        for (const { name } of tables) {
+        for (const { name } of tables.filter((t) => !isJMigrateTable(t.name))) {
           const columns = (db.prepare(`PRAGMA main.table_info("${name}")`).all() as { name: string }[]).map((c) => `"${c.name}"`).join(', ')
           db.exec(`DELETE FROM main."${name}"; INSERT INTO main."${name}" (${columns}) SELECT ${columns} FROM backup."${name}";`)
         }
@@ -211,7 +211,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
         const file = await options.pickFile(folder() ?? undefined)
         if (!file) return null
         const name = path.basename(file)
-        const { copy, createdAt, files } = prepareRestore(file)
+        const { copy, createdAt, files } = await prepareRestore(file)
         pending = { copy, dir: path.dirname(file), files }
         return { name, createdAt: Number.isNaN(createdAt) ? (backupTime(name) ?? fs.statSync(file).mtimeMs) : createdAt }
       },
