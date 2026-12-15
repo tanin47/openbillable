@@ -1,14 +1,13 @@
 <script lang="ts">
   import type { Task } from '../../shared/types'
   import { app } from '../state.svelte'
-  import { formatClock, formatDateRange, formatDueDate, isOverdue } from '../format'
+  import { formatDateRange, formatDueDate, isOverdue } from '../format'
 
   let { task, showProject, onschedule }: { task: Task; showProject: boolean; onschedule: (anchor: HTMLElement) => void } = $props()
 
   const running = $derived(app.running?.taskId === task.id)
   const selected = $derived(app.selectedTaskId === task.id)
   const project = $derived(app.project(task.projectId))
-  const ms = $derived(app.taskMs(task))
   const dateText = $derived(
     task.dueDate ? (task.startDate ? formatDateRange(task.startDate, task.dueDate, app.now) : formatDueDate(task.dueDate, app.now)) : '',
   )
@@ -22,7 +21,7 @@
 
 <div
   class={[
-    'group flex items-start gap-2 px-2 py-0.5 rounded-md border cursor-pointer',
+    'group min-w-80 flex items-start gap-2 px-2 py-0.5 rounded-md border cursor-pointer',
     running ? 'bg-success/10 border-success/30' : selected ? 'bg-base-200 border-base-content/10' : 'border-transparent hover:bg-base-200',
   ]}
   data-testid="task-row"
@@ -41,10 +40,10 @@
     />
   </div>
   <span class={['flex-1 min-w-0 break-words leading-6', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
-  <div class="h-6 flex items-center gap-2 shrink-0">
+  <div class="h-6 flex items-center gap-2 shrink-0 whitespace-nowrap">
     {#if task.priority && !task.doneAt}
       <i
-        class={['ph ph-flag text-sm', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
+        class={['ph ph-flag text-sm shrink-0', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
         title="{['', 'Low', 'Medium', 'High'][task.priority]} priority"
         data-testid="task-priority"
         data-priority={task.priority}
@@ -87,17 +86,14 @@
       </span>
     {/if}
     {#if showProject}
-      <span class="badge badge-sm badge-ghost gap-1.5 opacity-70 shrink-0">
+      <span class="badge badge-sm badge-ghost gap-1.5 opacity-70" title={project?.name}>
         {#if project}
-          <span class="size-2 rounded-sm" style:background={project.color}></span>{project.name}
+          <span class="size-2 shrink-0 rounded-sm" style:background={project.color}></span><span class="max-w-[6ch] truncate">{project.name}</span>
         {:else}
           <i class="ph ph-tray"></i>No project
         {/if}
       </span>
     {/if}
-    <span class={['min-w-12 shrink-0 text-right tabular-nums text-xs', running ? 'text-success font-semibold' : 'opacity-50']} data-testid="task-duration">
-      {ms || running ? formatClock(ms) : '—'}
-    </span>
     {#if running}
       <button class="btn btn-ghost btn-xs btn-square text-error" title="Stop timer" data-testid="task-stop" onclick={(e) => { e.stopPropagation(); app.stopTimer() }}>
         <i class="ph ph-stop text-base"></i>

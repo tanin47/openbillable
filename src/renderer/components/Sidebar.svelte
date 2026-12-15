@@ -1,6 +1,5 @@
 <script lang="ts">
   import { app, DATE_VIEWS, sameView, type View } from '../state.svelte'
-  import { formatHours } from '../format'
 
   let { width, oncollapse }: { width: number; oncollapse: () => void } = $props()
 
@@ -48,7 +47,7 @@
       </button>
     </div>
     {#each app.projects as project (project.id)}
-      {@render nav({ kind: 'project', projectId: project.id }, project.name, `nav-project-${project.name}`, null, project.color, formatHours(app.projectWeekMs(project)))}
+      {@render nav({ kind: 'project', projectId: project.id }, project.name, `nav-project-${project.name}`, null, project.color, '')}
     {:else}
       <p class="px-2 text-xs opacity-40">No projects yet</p>
     {/each}

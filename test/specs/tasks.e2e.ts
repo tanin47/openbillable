@@ -195,8 +195,6 @@ describe('Time entries', () => {
 
         await expect(byTestId('entry-duration')).toHaveText('1:30:00')
         await expect(byTestId('detail-total')).toHaveText('1:30:00')
-        await expect(taskRow('Homepage redesign').$('[data-testid="task-duration"]')).toHaveText('1:30:00')
-        await expect(byTestId('nav-project-Acme Website')).toHaveText(expect.stringContaining('1h 30m 00s'))
         await expect(byTestId('week-total')).toHaveText('1h 30m 00s')
 
         await byTestId('entry-row').moveTo()
