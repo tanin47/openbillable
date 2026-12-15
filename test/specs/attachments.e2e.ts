@@ -7,7 +7,7 @@ import { addTask, byTestId, openDialog, openTask, resetApp, setInput, taskRow } 
 type TestHooks = {
     opentasklogTest: {
         attachments: { savePath: string; opened: string[] }
-        backup: { folder: string; file: string }
+        backup: { folder: string; file: string; exportPath: string }
     }
 }
 
@@ -225,7 +225,7 @@ describe('Attachments', () => {
         await byTestId('backup-choose').click()
         await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
         expect(fs.readFileSync(path.join(backups, 'opentasklog-attachments', sha256(content)), 'utf8')).toBe(content)
-        const [backup] = fs.readdirSync(backups).filter((n) => n.endsWith('.sqlite'))
+        const [backup] = fs.readdirSync(backups).filter((n) => n.endsWith('.json'))
         await browser.electron.execute((_electron, f) => {
             (globalThis as unknown as TestHooks).opentasklogTest.backup.file = f
         }, path.join(backups, backup))
@@ -236,6 +236,37 @@ describe('Attachments', () => {
         await openTask('Write report')
         await expect(attachment('notes.txt').$('[data-testid="attachment-size"]')).toHaveText('Missing')
 
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('backup-restore').click()
+        await byTestId('backup-restore-confirm-button').click()
+        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await openTask('Write report')
+        await expect(attachment('notes.txt').$('[data-testid="attachment-size"]')).toHaveText(`${Buffer.byteLength(content)} B`)
+        expect(fs.readFileSync(path.join(STORE, sha256(content)), 'utf8')).toBe(content)
+    })
+
+    it('exports attachments inside the file and imports them', async () => {
+        const content = `exported ${unique}`
+        const file = path.join(dir, 'export.json')
+        await browser.electron.execute((_electron, f) => {
+            const backup = (globalThis as unknown as TestHooks).opentasklogTest.backup
+            backup.exportPath = f
+            backup.file = f
+        }, file)
+        await addTask('Write report')
+        await openTask('Write report')
+        await attach(writeFile('notes.txt', content))
+        await expect(attachment('notes.txt')).toBeDisplayed()
+
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('export-data').click()
+        await expect(byTestId('export-done')).toHaveText(`Exported to ${file}`)
+        const exported = JSON.parse(fs.readFileSync(file, 'utf8'))
+        expect(Buffer.from(exported.attachmentFiles[sha256(content)], 'base64').toString()).toBe(content)
+        expect(fs.readdirSync(dir)).not.toContain('opentasklog-attachments')
+        await byTestId('settings-dialog').$('button=Cancel').click()
+
+        fs.rmSync(path.join(STORE, sha256(content)))
         await openDialog('open-settings', 'settings-dialog')
         await byTestId('backup-restore').click()
         await byTestId('backup-restore-confirm-button').click()

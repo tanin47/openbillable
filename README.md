@@ -17,6 +17,7 @@ Your data lives in a local SQLite database on your machine. There's no account t
 - **Invoicing**: turn completed tasks into invoices with from, to and PO number fields, reusing values from past invoices. A task can be split across several invoices.
 - **PDF invoices**: export invoices as PDFs, with an optional logo.
 - **Backups**: back up your data every 30 minutes while you work to a folder you choose, such as one synced by Google Drive, Dropbox, OneDrive or iCloud Drive. The latest 100 copies are kept, and any of them can be restored from Settings.
+- **Export and import**: export all your data, including attachments, as a single JSON file, and import it on another computer. Backups use the same JSON format, so you can read them with other tools.
 - **Mercury**: send invoices through [Mercury](https://mercury.com) with your own API key. The key is encrypted with your operating system's keychain.
 
 More integrations, such as FreshBooks, QuickBooks Online, Xero, Zoho Invoice and Wave, and syncing through your own cloud storage are planned.

@@ -1,9 +1,28 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
-import { addTask, byTestId, openDialog, resetApp, taskRow } from '../pageobjects/app.ts'
+import { SCHEMA_VERSION } from '../../src/main/database.ts'
+import { addTask, byTestId, openDialog, openTask, resetApp, taskRow } from '../pageobjects/app.ts'
 
-type TestHooks = { opentasklogTest: { backup: { folder: string; file: string; opened: string[] }; backups: { tick(): void } } }
+type TestHooks = {
+    opentasklogTest: { backup: { folder: string; file: string; exportPath: string; opened: string[] }; backups: { tick(): void } }
+}
+
+const setExportPath = (file: string) =>
+    browser.electron.execute((_electron, f) => {
+        (globalThis as unknown as TestHooks).opentasklogTest.backup.exportPath = f
+    }, file)
+
+async function importFile(file: string) {
+    await setBackupPaths('', file)
+    await openDialog('open-settings', 'settings-dialog')
+    await byTestId('backup-restore').click()
+    await byTestId('backup-restore-confirm-button').click()
+    await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+}
+
+const NOW = 1765800000000
+const task = (id: string, title: string) => ({ id, project_id: null, title, notes: '', done_at: null, created_at: NOW, updated_at: NOW, deleted_at: null })
 
 const setBackupPaths = (folder: string, file = '') =>
     browser.electron.execute(
@@ -110,7 +129,7 @@ describe('Backups', () => {
 
         await openDialog('open-settings', 'settings-dialog')
         await byTestId('backup-restore').click()
-        await expect(byTestId('backup-restore-confirm')).toHaveText(expect.stringContaining('Replace all your data with the backup from Today at'))
+        await expect(byTestId('backup-restore-confirm')).toHaveText(expect.stringContaining('Replace all your data with the data from Today at'))
         await expect(byTestId('backup-restore-confirm')).toHaveText(expect.stringContaining(backup))
         await byTestId('backup-restore-confirm-button').click()
 
@@ -118,6 +137,77 @@ describe('Backups', () => {
         await expect(taskRow('After the backup')).not.toBeExisting()
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
         expect(backupsIn(dir).length).toBe(2)
+    })
+
+    it('writes backups as JSON', async () => {
+        await addTask('Write report')
+        await chooseFolder()
+        const [backup] = backupsIn(dir)
+        expect(backup).toMatch(/\.json$/)
+        const data = JSON.parse(fs.readFileSync(path.join(dir, backup), 'utf8'))
+        expect(data.format).toBe('opentasklog')
+        expect(data.schemaVersion).toBe(SCHEMA_VERSION)
+        expect(data.tables.tasks.map((t: { title: string }) => t.title)).toEqual(['Write report'])
+        expect(data.attachmentFiles).toBeUndefined()
+    })
+
+    it('exports all data and imports it', async () => {
+        await addTask('Before the export')
+        const file = path.join(dir, 'export.json')
+        await setExportPath(file)
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('export-data').click()
+        await expect(byTestId('export-done')).toHaveText(`Exported to ${file}`)
+        await closeSettings()
+        await addTask('After the export')
+
+        await importFile(file)
+        await expect(taskRow('Before the export')).toBeDisplayed()
+        await expect(taskRow('After the export')).not.toBeExisting()
+    })
+
+    it('imports JSON from an older version and migrates it', async () => {
+        const file = path.join(dir, 'old.json')
+        fs.writeFileSync(
+            file,
+            JSON.stringify({
+                format: 'opentasklog',
+                schemaVersion: 12,
+                exportedAt: new Date(NOW).toISOString(),
+                tables: {
+                    tasks: [{ ...task('t1', 'Launch site'), start_date: null, due_date: null, repeat_rule: null, series_id: null, priority: 0 }],
+                    subtasks: [{ id: 's1', task_id: 't1', title: 'Buy domain', done_at: null, position: 1, created_at: NOW, updated_at: NOW, deleted_at: null }],
+                },
+            }),
+        )
+
+        await importFile(file)
+        await openTask('Launch site')
+        await expect(byTestId('subtasks-count')).toHaveText('0/1')
+    })
+
+    it('refuses JSON from a newer version', async () => {
+        const file = path.join(dir, 'new.json')
+        fs.writeFileSync(file, JSON.stringify({ format: 'opentasklog', schemaVersion: SCHEMA_VERSION + 1, exportedAt: new Date().toISOString(), tables: {} }))
+        await setBackupPaths(dir, file)
+
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('backup-restore').click()
+        await expect(byTestId('backup-error')).toHaveText('This backup was made by a newer version of OpenTasklog. Update the app to restore it.')
+    })
+
+    it('refuses JSON with an unknown column', async () => {
+        const file = path.join(dir, 'bad.json')
+        fs.writeFileSync(
+            file,
+            JSON.stringify({ format: 'opentasklog', schemaVersion: 1, exportedAt: new Date().toISOString(), tables: { tasks: [{ ...task('t1', 'A'), color: 'red' }] } }),
+        )
+        await setBackupPaths(dir, file)
+
+        await openDialog('open-settings', 'settings-dialog')
+        await byTestId('backup-restore').click()
+        await expect(byTestId('backup-error')).toHaveText('bad.json isn\'t a valid OpenTasklog backup: there\'s no column "color" in "tasks"')
+        await expect(byTestId('backup-restore-confirm')).not.toBeExisting()
     })
 
     it('refuses a file that is not a backup', async () => {

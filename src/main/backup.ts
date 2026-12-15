@@ -1,17 +1,18 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { app } from 'electron'
 import type { BackupFile, BackupStatus } from '../shared/types'
-import { openDatabase, SCHEMA_VERSION, transaction } from './database'
+import { buildDatabase, InvalidDataFile, readDataFile, writeDataFile } from './dataFile'
+import { SCHEMA_VERSION, transaction } from './database'
 import type { SettingsStore } from './integrations'
 
 export const BACKUP_INTERVAL_MS = 30 * 60 * 1000
 export const BACKUPS_KEPT = 100
 
-const BACKUP_NAME = /^(?:opentasklog|openbillable)-backup-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z\.sqlite$/
+const BACKUP_NAME = /^(?:opentasklog|openbillable)-backup-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})\.(\d{3})Z\.(?:json|sqlite)$/
 
-const backupName = (date: Date) => `opentasklog-backup-${date.toISOString().replaceAll(':', '-')}.sqlite`
+const backupName = (date: Date) => `opentasklog-backup-${date.toISOString().replaceAll(':', '-')}.json`
 
 function backupTime(name: string): number | null {
   const m = BACKUP_NAME.exec(name)
@@ -27,10 +28,16 @@ function removeDatabaseFiles(file: string) {
 export interface BackupOptions {
   pickFolder(): Promise<{ folder: string; bookmark?: string } | null>
   pickFile(defaultPath: string | undefined): Promise<string | null>
+  pickExportPath(name: string): Promise<string | null>
   openFolder(folder: string): Promise<string>
   tempDir: string
   beforeRestorePath: string | null
-  attachments: { backUpTo(dir: string): void; restoreFrom(dir: string): void }
+  attachments: {
+    backUpTo(dir: string): void
+    restoreFrom(dir: string): void
+    storedFiles(): { sha256: string; path: string }[]
+    restoreFiles(files: Record<string, string>): void
+  }
   onRestored(): void
 }
 
@@ -41,7 +48,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
   const totalChanges = () => (db.prepare('SELECT total_changes() AS n').get() as { n: number }).n
   let backedUpChanges = totalChanges()
   let error: string | null = null
-  let pending: { copy: string; dir: string } | null = null
+  let pending: { copy: string; dir: string; files?: Record<string, string> } | null = null
 
   const folder = () => store.read().backup?.folder ?? null
 
@@ -67,7 +74,7 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     const temp = path.join(dir, `.${path.basename(file)}.tmp`)
     fs.rmSync(temp, { force: true })
     try {
-      db.prepare('VACUUM INTO ?').run(temp)
+      writeDataFile(temp, db, app.getVersion())
       options.attachments.backUpTo(dir)
       fs.renameSync(temp, file)
     } finally {
@@ -108,43 +115,29 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
     pending = null
   }
 
-  function readVersion(file: string): number | null {
-    let check: DatabaseSync | null = null
-    try {
-      check = new DatabaseSync(file)
-      const ok = (check.prepare('PRAGMA quick_check').get() as { quick_check: string }).quick_check === 'ok'
-      const hasProjects = check.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'projects'").get()
-      if (!ok || !hasProjects) return null
-      return (check.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
-    } catch {
-      return null
-    } finally {
-      check?.close()
-    }
-  }
-
-  function prepareRestore(file: string): string {
+  function prepareRestore(file: string): { copy: string; createdAt: number; files?: Record<string, string> } {
     const copy = path.join(options.tempDir, `opentasklog-restore-${Date.now()}.sqlite`)
-    fs.copyFileSync(file, copy)
-    const version = readVersion(copy)
-    if (version === null || version > SCHEMA_VERSION) {
+    try {
+      const data = readDataFile(file)
+      if (data.schemaVersion > SCHEMA_VERSION) throw new Error('This backup was made by a newer version of OpenTasklog. Update the app to restore it.')
+      buildDatabase(data, copy)
+      return { copy, createdAt: Date.parse(data.exportedAt), files: data.attachmentFiles }
+    } catch (e) {
       removeDatabaseFiles(copy)
-      throw new Error(
-        version === null
-          ? `${path.basename(file)} isn't an OpenTasklog backup`
-          : 'This backup was made by a newer version of OpenTasklog. Update the app to restore it.',
-      )
+      if (e instanceof InvalidDataFile) {
+        throw new Error(
+          e.message ? `${path.basename(file)} isn't a valid OpenTasklog backup: ${e.message}` : `${path.basename(file)} isn't an OpenTasklog backup`,
+        )
+      }
+      throw e
     }
-    openDatabase(copy).close()
-    return copy
   }
 
   function saveCurrentData() {
     if (folder()) {
       backUp()
     } else if (options.beforeRestorePath) {
-      fs.rmSync(options.beforeRestorePath, { force: true })
-      db.prepare('VACUUM INTO ?').run(options.beforeRestorePath)
+      writeDataFile(options.beforeRestorePath, db, app.getVersion())
     }
   }
 
@@ -204,23 +197,40 @@ export function createBackups(db: DatabaseSync, store: SettingsStore, options: B
         if (failure) throw new Error(`The backup folder ${dir} can't be opened: ${failure}`)
       },
 
+      async exportData(): Promise<string | null> {
+        const now = new Date()
+        const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+        const file = await options.pickExportPath(`opentasklog-export-${day}.json`)
+        if (!file) return null
+        writeDataFile(file, db, app.getVersion(), options.attachments.storedFiles())
+        return file
+      },
+
       async chooseBackupFile(): Promise<BackupFile | null> {
         discardPending()
         const file = await options.pickFile(folder() ?? undefined)
         if (!file) return null
-        pending = { copy: prepareRestore(file), dir: path.dirname(file) }
         const name = path.basename(file)
-        return { name, createdAt: backupTime(name) ?? fs.statSync(file).mtimeMs }
+        const { copy, createdAt, files } = prepareRestore(file)
+        pending = { copy, dir: path.dirname(file), files }
+        return { name, createdAt: Number.isNaN(createdAt) ? (backupTime(name) ?? fs.statSync(file).mtimeMs) : createdAt }
       },
 
       restoreBackup(): void {
         if (!pending) throw new Error('Choose a backup to restore first')
-        const { copy, dir } = pending
+        const { copy, dir, files } = pending
         try {
           saveCurrentData()
           copyFrom(copy)
         } finally {
           discardPending()
+        }
+        if (files) {
+          try {
+            options.attachments.restoreFiles(files)
+          } catch (e) {
+            console.error('Restoring attachments failed', e)
+          }
         }
         for (const from of new Set([dir, folder()])) {
           if (!from) continue

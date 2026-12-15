@@ -17,6 +17,7 @@
   let backupBusy = $state(false)
   let backupError = $state<string | null>(null)
   let restoring = $state<BackupFile | null>(null)
+  let exported = $state<string | null>(null)
   let expanded = $state<string | null>('mercury')
   let theme = $state<Theme>(loadTheme())
 
@@ -36,6 +37,7 @@
       testResult = null
       backupError = null
       restoring = null
+      exported = null
       expanded = 'mercury'
       void api.getBackupStatus().then((status) => (backup = status))
       dialog.showModal()
@@ -87,8 +89,22 @@
     }
   }
 
+  async function exportData() {
+    backupBusy = true
+    backupError = null
+    exported = null
+    try {
+      exported = await api.exportData()
+    } catch (e) {
+      backupError = errorMessage(e)
+    } finally {
+      backupBusy = false
+    }
+  }
+
   async function chooseRestore() {
     backupError = null
+    exported = null
     try {
       restoring = await api.chooseBackupFile()
     } catch (e) {
@@ -160,6 +176,10 @@
           cloud too. OpenTasklog saves a copy of your data there every 30 minutes while you make changes, and when you quit. It keeps
           the latest 100 copies and deletes older ones.
         </p>
+        <p class="text-xs opacity-60">
+          Backups and exports are JSON files. An export is a single file with all your data, including attachments, that you can
+          import on another computer or read with other tools.
+        </p>
         {#if backup?.folder}
           <label class="flex flex-col gap-1 text-xs opacity-80">
             Backup folder
@@ -190,16 +210,19 @@
             <i class="ph ph-warning-circle text-sm"></i>{backupError ?? backup?.error}
           </div>
         {/if}
+        {#if exported}
+          <div class="text-xs opacity-70 break-all" data-testid="export-done">Exported to {exported}</div>
+        {/if}
         {#if restoring}
           <div class="flex flex-col gap-2 rounded-box bg-base-300 p-3 text-xs" data-testid="backup-restore-confirm">
             <span>
-              Replace all your data with the backup from {describeBackup(restoring.createdAt)}? A copy of your current data is saved first.
+              Replace all your data with the data from {describeBackup(restoring.createdAt)}? A copy of your current data is saved first.
             </span>
             <span class="opacity-60 truncate" title={restoring.name}>{restoring.name}</span>
             <div class="flex justify-end gap-2">
               <button type="button" class="btn btn-ghost btn-xs" disabled={backupBusy} onclick={() => (restoring = null)}>Cancel</button>
               <button type="button" class="btn btn-neutral btn-xs" disabled={backupBusy} data-testid="backup-restore-confirm-button" onclick={restore}>
-                Restore
+                Import
               </button>
             </div>
           </div>
@@ -215,7 +238,10 @@
               </button>
             {/if}
             <button type="button" class="btn btn-ghost btn-xs" disabled={backupBusy} data-testid="backup-restore" onclick={chooseRestore}>
-              <i class="ph ph-clock-counter-clockwise text-sm"></i>Restore…
+              <i class="ph ph-download-simple text-sm"></i>Import…
+            </button>
+            <button type="button" class="btn btn-ghost btn-xs" disabled={backupBusy} data-testid="export-data" onclick={exportData}>
+              <i class="ph ph-export text-sm"></i>Export…
             </button>
           </div>
         {/if}

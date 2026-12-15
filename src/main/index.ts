@@ -136,7 +136,7 @@ app.whenReady().then(async () => {
   const settingsStore = testing ? testSettings : await openFileSettingsStore(path.join(app.getPath('userData'), 'integrations.json'))
   const integrations = createIntegrations(api, settingsStore, testing ? fakeMercury.fetch : fetch)
 
-  const testBackup = { folder: '', file: '', opened: [] as string[] }
+  const testBackup = { folder: '', file: '', exportPath: '', opened: [] as string[] }
   const dialogWindow = () => BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
 
   const attachmentsArg = process.argv.find((arg) => arg.startsWith('--attachments='))
@@ -195,11 +195,22 @@ app.whenReady().then(async () => {
         title: 'Choose a backup to restore',
         defaultPath,
         properties: ['openFile' as const],
-        filters: [{ name: 'OpenTasklog backup', extensions: ['sqlite'] }],
+        filters: [{ name: 'OpenTasklog backup', extensions: ['json'] }],
       }
       const win = dialogWindow()
       const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
       return result.canceled ? null : (result.filePaths[0] ?? null)
+    },
+    async pickExportPath(name) {
+      if (testing) return testBackup.exportPath || null
+      const options = {
+        title: 'Export all data',
+        defaultPath: path.join(app.getPath('downloads'), name),
+        filters: [{ name: 'JSON', extensions: ['json'] }],
+      }
+      const win = dialogWindow()
+      const result = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+      return result.canceled || !result.filePath ? null : result.filePath
     },
     async openFolder(folder) {
       if (!testing) return shell.openPath(folder)
@@ -207,7 +218,7 @@ app.whenReady().then(async () => {
       return ''
     },
     tempDir: app.getPath('temp'),
-    beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'opentasklog-before-restore.sqlite'),
+    beforeRestorePath: testing ? null : path.join(app.getPath('userData'), 'opentasklog-before-restore.json'),
     attachments,
     onRestored: () => monitor.reset(),
   })
@@ -266,6 +277,7 @@ app.whenReady().then(async () => {
           testSettings.clear()
           testBackup.folder = ''
           testBackup.file = ''
+          testBackup.exportPath = ''
           testBackup.opened = []
           testAttachments.savePath = ''
           testAttachments.opened = []
