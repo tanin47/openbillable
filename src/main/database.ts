@@ -174,11 +174,11 @@ export function transaction<T>(db: DatabaseSync, fn: () => T): T {
   }
 }
 
-export function openDatabase(path: string): DatabaseSync {
+export function openDatabase(path: string, upTo: number = migrations.length): DatabaseSync {
   const db = new DatabaseSync(path)
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
   const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number }
-  for (let v = version; v < migrations.length; v++) {
+  for (let v = version; v < upTo; v++) {
     transaction(db, () => {
       db.exec(migrations[v])
       db.exec(`PRAGMA user_version = ${v + 1}`)

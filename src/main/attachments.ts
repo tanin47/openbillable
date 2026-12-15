@@ -164,6 +164,27 @@ export function createAttachments(db: DatabaseSync, options: AttachmentOptions) 
       copyMissing(options.dir, current)
     },
 
+    storedFiles(): { sha256: string; path: string }[] {
+      return hashes()
+        .map((sha256) => ({ sha256, path: stored(sha256) }))
+        .filter((f) => fs.existsSync(f.path))
+    },
+
+    restoreFiles(files: Record<string, string>) {
+      for (const [sha256, base64] of Object.entries(files)) {
+        const data = Buffer.from(base64, 'base64')
+        if (createHash('sha256').update(data).digest('hex') !== sha256 || fs.existsSync(stored(sha256))) continue
+        fs.mkdirSync(options.dir, { recursive: true })
+        const temp = path.join(options.dir, `.${sha256}.tmp`)
+        try {
+          fs.writeFileSync(temp, data)
+          fs.renameSync(temp, stored(sha256))
+        } finally {
+          fs.rmSync(temp, { force: true })
+        }
+      }
+    },
+
     restoreFrom(backupDir: string) {
       copyMissing(path.join(backupDir, BACKUP_ATTACHMENTS_DIR), options.dir)
       copyMissing(path.join(backupDir, LEGACY_BACKUP_ATTACHMENTS_DIR), options.dir)
