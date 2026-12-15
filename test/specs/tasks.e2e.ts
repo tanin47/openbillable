@@ -187,6 +187,8 @@ describe('Time entries', () => {
         await openTask('Homepage redesign')
 
         await byTestId('add-entry').click()
+        await expect(byTestId('entry-start')).toHaveValue(expect.stringMatching(/T\d\d:\d\d$/))
+        await expect(byTestId('entry-end')).toHaveValue(expect.stringMatching(/T\d\d:\d\d$/))
         await setInput('entry-start', todayAt(9, 0))
         await setInput('entry-end', todayAt(10, 30))
         await byTestId('entry-save').click()
@@ -212,5 +214,22 @@ describe('Time entries', () => {
         await byTestId('entry-delete').click()
         await expect($$('[data-testid="entry-row"]')).toBeElementsArrayOfSize(0)
         await expect(byTestId('week-total')).toHaveText('0h 00m 00s')
+    })
+
+    it('keeps the seconds of a timed entry when editing it without changing the times', async () => {
+        await addTask('Timed task')
+        await openTask('Timed task')
+        await byTestId('detail-start').click()
+        await browser.pause(2100)
+        await byTestId('detail-stop').click()
+        const duration = await byTestId('entry-duration').getText()
+        expect(duration).not.toBe('0:00:00')
+
+        await byTestId('entry-row').moveTo()
+        await byTestId('entry-edit').click()
+        await expect(byTestId('entry-start')).toHaveValue(expect.stringMatching(/T\d\d:\d\d$/))
+        await expect(byTestId('entry-problem')).not.toBeExisting()
+        await byTestId('entry-save').click()
+        await expect(byTestId('entry-duration')).toHaveText(duration)
     })
 })

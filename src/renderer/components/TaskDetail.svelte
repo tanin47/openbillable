@@ -20,6 +20,8 @@
 
   const running = $derived(app.running?.taskId === task.id)
 
+  const wholeMinute = (ms: number) => Math.floor(ms / 60000) * 60000
+
   $effect(() => {
     void app.version
     const id = task.id
@@ -75,138 +77,144 @@
 
 <aside
   style:width="{width}px"
-  class={['shrink-0 border-l border-base-content/10 bg-base-200 overflow-y-auto p-4 flex flex-col gap-3', dragDepth > 0 && 'outline-2 outline-dashed -outline-offset-4 outline-base-content/30']}
+  class={['shrink-0 border-l border-base-content/10 bg-base-200 flex flex-col', dragDepth > 0 && 'outline-2 outline-dashed -outline-offset-4 outline-base-content/30']}
   data-testid="task-detail"
   {ondragenter}
   {ondragover}
   ondragleave={() => (dragDepth = Math.max(0, dragDepth - 1))}
   {ondrop}
 >
-  <div class="flex items-center gap-2 text-xs opacity-60">
-    <input
-      type="checkbox"
-      class="checkbox checkbox-xs"
-      checked={!!task.doneAt}
-      onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
-    />
-    {task.doneAt ? 'Completed' : 'Open task'}
-    <button class="btn btn-ghost btn-xs btn-square ml-auto" title="Close" data-testid="detail-close" onclick={() => app.select(null)}>
+  <header class="h-9 shrink-0 flex items-center gap-2 pl-4 pr-1 bg-base-300 border-b border-base-content/10 text-xs" style="-webkit-app-region: drag">
+    <label class="flex items-center gap-2 opacity-60 cursor-pointer" style="-webkit-app-region: no-drag" data-testid="detail-status">
+      <input
+        type="checkbox"
+        class="checkbox checkbox-xs"
+        checked={!!task.doneAt}
+        data-testid="detail-done"
+        onchange={(e) => app.updateTask(task.id, { done: e.currentTarget.checked })}
+      />
+      {task.doneAt ? 'Completed' : 'Open task'}
+    </label>
+    <button class="btn btn-ghost btn-xs btn-square ml-auto opacity-60 hover:opacity-100" title="Close" data-testid="detail-close" style="-webkit-app-region: no-drag" onclick={() => app.select(null)}>
       <i class="ph ph-x text-base"></i>
     </button>
-  </div>
+  </header>
 
-  <textarea
-    class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1 shrink-0 resize-none overflow-hidden [field-sizing:content] break-words"
-    rows="1"
-    bind:value={title}
-    data-testid="detail-title"
-    onblur={saveTitle}
-    onkeydown={(e) => {
-      if (e.key !== 'Enter') return
-      e.preventDefault()
-      e.currentTarget.blur()
-    }}
-  ></textarea>
+  <div class="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-3" data-testid="detail-body">
 
-  <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
-    <i class="ph ph-folder text-base"></i>Project
-    <select
-      class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
-      value={task.projectId ?? ''}
-      data-testid="detail-project"
-      onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
-    >
-      <option value="">No project</option>
-      {#each app.projects as project (project.id)}
-        <option value={project.id}>{project.name}</option>
-      {/each}
-    </select>
-  </label>
+    <textarea
+      class="bg-transparent text-base font-semibold outline-none border-b border-transparent focus:border-base-content/20 pb-1 shrink-0 resize-none overflow-hidden [field-sizing:content] break-words"
+      rows="1"
+      bind:value={title}
+      data-testid="detail-title"
+      onblur={saveTitle}
+      onkeydown={(e) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        e.currentTarget.blur()
+      }}
+    ></textarea>
 
-  <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
-    <i class="ph ph-flag text-base"></i>Priority
-    <select
-      class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
-      value={String(task.priority)}
-      data-testid="detail-priority"
-      onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
-    >
-      <option value="0">None</option>
-      <option value="1">Low</option>
-      <option value="2">Medium</option>
-      <option value="3">High</option>
-    </select>
-  </label>
+    <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+      <i class="ph ph-folder text-base"></i>Project
+      <select
+        class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
+        value={task.projectId ?? ''}
+        data-testid="detail-project"
+        onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
+      >
+        <option value="">No project</option>
+        {#each app.projects as project (project.id)}
+          <option value={project.id}>{project.name}</option>
+        {/each}
+      </select>
+    </label>
 
-  <div class="flex items-start gap-2 text-xs opacity-80 whitespace-nowrap">
-    <span class="flex items-center gap-2 h-6"><i class="ph ph-receipt text-base"></i>{task.invoices.length > 1 ? 'Invoices' : 'Invoice'}</span>
-    <div class="ml-auto flex flex-wrap justify-end gap-0.5">
-      {#each task.invoices as invoice (invoice.id)}
-        <button class="btn btn-ghost btn-xs" data-testid="detail-invoice" onclick={() => app.show({ kind: 'invoice', invoiceId: invoice.id })}>
-          {invoice.number}<i class="ph ph-arrow-square-out text-sm"></i>
+    <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+      <i class="ph ph-flag text-base"></i>Priority
+      <select
+        class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
+        value={String(task.priority)}
+        data-testid="detail-priority"
+        onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
+      >
+        <option value="0">None</option>
+        <option value="1">Low</option>
+        <option value="2">Medium</option>
+        <option value="3">High</option>
+      </select>
+    </label>
+
+    <div class="flex items-start gap-2 text-xs opacity-80 whitespace-nowrap">
+      <span class="flex items-center gap-2 h-6"><i class="ph ph-receipt text-base"></i>{task.invoices.length > 1 ? 'Invoices' : 'Invoice'}</span>
+      <div class="ml-auto flex flex-wrap justify-end gap-0.5">
+        {#each task.invoices as invoice (invoice.id)}
+          <button class="btn btn-ghost btn-xs" data-testid="detail-invoice" onclick={() => app.show({ kind: 'invoice', invoiceId: invoice.id })}>
+            {invoice.number}<i class="ph ph-arrow-square-out text-sm"></i>
+          </button>
+        {:else}
+          <span class="opacity-50 pr-2 leading-6" data-testid="detail-invoice-none">Not invoiced</span>
+        {/each}
+      </div>
+    </div>
+
+    <TaskSchedule {task} prefix="detail" />
+
+    <textarea
+      class="textarea textarea-sm w-full min-h-20"
+      placeholder="Notes"
+      bind:value={notes}
+      data-testid="detail-notes"
+      onblur={saveNotes}
+      {onpaste}
+    ></textarea>
+
+    <TaskAttachments taskId={task.id} />
+
+    <div class="flex items-center gap-3 border border-base-content/10 rounded-lg px-3 py-2">
+      <div>
+        <div class="text-xs opacity-60">Total tracked</div>
+        <div class={['text-xl font-semibold tabular-nums', running && 'text-success']} data-testid="detail-total">{formatClock(app.taskMs(task))}</div>
+      </div>
+      {#if running}
+        <button class="btn btn-sm ml-auto text-error" data-testid="detail-stop" onclick={() => app.stopTimer()}>
+          <i class="ph ph-stop text-base"></i>Stop
         </button>
       {:else}
-        <span class="opacity-50 pr-2 leading-6" data-testid="detail-invoice-none">Not invoiced</span>
-      {/each}
+        <button class="btn btn-sm ml-auto" data-testid="detail-start" onclick={() => app.startTimer(task.id)}>
+          <i class="ph ph-play text-base"></i>Start
+        </button>
+      {/if}
     </div>
-  </div>
 
-  <TaskSchedule {task} prefix="detail" />
-
-  <textarea
-    class="textarea textarea-sm w-full min-h-20"
-    placeholder="Notes"
-    bind:value={notes}
-    data-testid="detail-notes"
-    onblur={saveNotes}
-    {onpaste}
-  ></textarea>
-
-  <TaskAttachments taskId={task.id} />
-
-  <div class="flex items-center gap-3 border border-base-content/10 rounded-lg px-3 py-2">
     <div>
-      <div class="text-xs opacity-60">Total tracked</div>
-      <div class={['text-xl font-semibold tabular-nums', running && 'text-success']} data-testid="detail-total">{formatClock(app.taskMs(task))}</div>
-    </div>
-    {#if running}
-      <button class="btn btn-sm ml-auto text-error" data-testid="detail-stop" onclick={() => app.stopTimer()}>
-        <i class="ph ph-stop text-base"></i>Stop
-      </button>
-    {:else}
-      <button class="btn btn-sm ml-auto" data-testid="detail-start" onclick={() => app.startTimer(task.id)}>
-        <i class="ph ph-play text-base"></i>Start
-      </button>
-    {/if}
-  </div>
-
-  <div>
-    <div class="text-xs uppercase tracking-wide opacity-50 mb-1">Time entries</div>
-    <div class="flex flex-col" data-testid="entries">
-      {#each entries as entry (entry.id)}
-        <EntryRow {entry} />
+      <div class="text-xs uppercase tracking-wide opacity-50 mb-1">Time entries</div>
+      <div class="flex flex-col" data-testid="entries">
+        {#each entries as entry (entry.id)}
+          <EntryRow {entry} />
+        {:else}
+          {#if !adding}<p class="text-xs opacity-40 py-2">No time tracked yet</p>{/if}
+        {/each}
+      </div>
+      {#if adding}
+        <EntryForm startedAt={wholeMinute(Date.now()) - 3600000} endedAt={wholeMinute(Date.now())} onsave={add} oncancel={() => (adding = false)} />
       {:else}
-        {#if !adding}<p class="text-xs opacity-40 py-2">No time tracked yet</p>{/if}
-      {/each}
+        <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer mt-1" data-testid="add-entry" onclick={() => (adding = true)}>
+          <i class="ph ph-plus text-base"></i>Add time manually
+        </button>
+      {/if}
     </div>
-    {#if adding}
-      <EntryForm startedAt={Date.now() - 3600000} endedAt={Date.now()} onsave={add} oncancel={() => (adding = false)} />
-    {:else}
-      <button class="inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer mt-1" data-testid="add-entry" onclick={() => (adding = true)}>
-        <i class="ph ph-plus text-base"></i>Add time manually
-      </button>
-    {/if}
-  </div>
 
-  <div class="mt-auto pt-4 flex items-center gap-2">
-    {#if confirmingDelete}
-      <span class="text-xs opacity-70">Delete this task and its time?</span>
-      <button class="btn btn-ghost btn-xs text-error ml-auto" data-testid="task-delete-confirm" onclick={() => app.deleteTask(task.id)}>Delete</button>
-      <button class="btn btn-ghost btn-xs" onclick={() => (confirmingDelete = false)}>Cancel</button>
-    {:else}
-      <button class="btn btn-ghost btn-xs text-error opacity-70" data-testid="task-delete" onclick={() => (confirmingDelete = true)}>
-        <i class="ph ph-trash text-base"></i>Delete task
-      </button>
-    {/if}
+    <div class="mt-auto pt-4 flex items-center gap-2">
+      {#if confirmingDelete}
+        <span class="text-xs opacity-70">Delete this task and its time?</span>
+        <button class="btn btn-ghost btn-xs text-error ml-auto" data-testid="task-delete-confirm" onclick={() => app.deleteTask(task.id)}>Delete</button>
+        <button class="btn btn-ghost btn-xs" onclick={() => (confirmingDelete = false)}>Cancel</button>
+      {:else}
+        <button class="btn btn-ghost btn-xs text-error opacity-70" data-testid="task-delete" onclick={() => (confirmingDelete = true)}>
+          <i class="ph ph-trash text-base"></i>Delete task
+        </button>
+      {/if}
+    </div>
   </div>
 </aside>

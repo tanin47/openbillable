@@ -64,6 +64,7 @@
   <div
     class={['absolute inset-y-0 -left-1 w-2 cursor-col-resize transition-colors hover:bg-base-content/15', dragging && 'bg-base-content/20']}
     title="Drag to resize, double-click to reset"
+    style="-webkit-app-region: no-drag"
     data-testid={testid}
     {onpointerdown}
     {onpointermove}

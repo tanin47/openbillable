@@ -1,10 +1,15 @@
 <script lang="ts">
   import type { RepeatFreq, RepeatRule, Task } from '../../shared/types'
-  import { app } from '../state.svelte'
+  import { app, dateViewRange } from '../state.svelte'
 
   let { task, prefix }: { task: Task; prefix: string } = $props()
 
   let addingStart = $state(false)
+
+  const presets = $derived([
+    { label: 'Today', value: dateViewRange('today', app.now).from },
+    { label: 'Tomorrow', value: dateViewRange('tomorrow', app.now).from },
+  ])
 
   const repeatUnits: Record<RepeatFreq, string> = { daily: 'day', weekdays: 'weekday', weekly: 'week', monthly: 'month', yearly: 'year' }
 
@@ -36,6 +41,17 @@
       <i class="ph ph-x text-sm"></i>
     </button>
   </label>
+  <div class="flex justify-end gap-3 pr-8 -mt-2 text-xs">
+    {#each presets as preset (preset.label)}
+      <button
+        type="button"
+        class={['inline-flex items-center cursor-pointer disabled:cursor-default disabled:opacity-30', preset.value === value ? 'opacity-100 font-semibold' : 'opacity-70 hover:opacity-100']}
+        disabled={(!!min && preset.value < min) || (!!max && preset.value > max)}
+        data-testid="{testid}-{preset.label.toLowerCase()}"
+        onclick={() => preset.value !== value && onset(preset.value)}
+      >{preset.label}</button>
+    {/each}
+  </div>
 {/snippet}
 
 {#if task.startDate || addingStart}
