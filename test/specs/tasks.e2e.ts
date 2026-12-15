@@ -36,7 +36,9 @@ describe('Tasks and projects', () => {
 
         await byTestId('nav-project-Globex API').click()
         await openTask('Write proposal')
+        await expect(byTestId('detail-project-color')).toBeDisplayed()
         await byTestId('detail-project').selectByVisibleText('No project')
+        await expect(byTestId('detail-project-color')).not.toBeExisting()
         await byTestId('nav-inbox').click()
         await expect(taskRow('Write proposal')).toBeDisplayed()
     })

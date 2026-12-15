@@ -31,7 +31,7 @@
   <input type="file" multiple class="hidden" bind:this={input} data-testid="attachment-input" onchange={choose} />
   <div class="flex flex-col" data-testid="attachments">
     {#each attachments as attachment (attachment.id)}
-      <div class="group flex items-center gap-2 py-1 text-xs" data-testid="attachment" data-name={attachment.name}>
+      <div class="group flex items-center gap-2 py-1 text-[13px]" data-testid="attachment" data-name={attachment.name}>
         {#if isImage(attachment) && !broken[attachment.id]}
           <img
             src={attachmentUrl(attachment.id)}

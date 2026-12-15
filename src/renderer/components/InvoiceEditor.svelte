@@ -140,7 +140,7 @@
 {#snippet partyFields(side: InvoiceSide, label: string, party: InvoiceParty)}
   <div class="flex flex-col gap-1.5" data-testid={`invoice-${side}`}>
     <div class="flex items-center h-6 relative" data-past-menu>
-      <span class="text-xs opacity-80">{label}</span>
+      <span class="text-[13px] opacity-80">{label}</span>
       <button class="btn btn-ghost btn-xs ml-auto opacity-70" data-testid={`invoice-${side}-past`} onclick={() => togglePast(side)}>
         <i class="ph ph-clock-counter-clockwise text-sm"></i>Past
       </button>
@@ -159,7 +159,7 @@
                 <img src={past.party.logo} alt="" class="h-8 w-12 object-contain shrink-0" />
               {/if}
               <div class="min-w-0 flex-1">
-                <div class={['text-sm truncate', !past.party.name && 'opacity-40']}>{past.party.name || 'No name'}</div>
+                <div class={['text-[13px] truncate', !past.party.name && 'opacity-40']}>{past.party.name || 'No name'}</div>
                 {#if past.party.email || past.party.phone}
                   <div class="text-xs opacity-60 truncate">{[past.party.email, past.party.phone].filter(Boolean).join(' · ')}</div>
                 {/if}
@@ -179,7 +179,7 @@
       {/if}
     </div>
     <input
-      class="input input-sm w-full"
+      class="input input-sm text-[13px] w-full"
       placeholder="Name"
       bind:value={party.name}
       data-testid={`invoice-${side}-name`}
@@ -188,7 +188,7 @@
     />
     <input
       type="email"
-      class="input input-sm w-full"
+      class="input input-sm text-[13px] w-full"
       placeholder="Email"
       bind:value={party.email}
       data-testid={`invoice-${side}-email`}
@@ -197,7 +197,7 @@
     />
     <input
       type="tel"
-      class="input input-sm w-full"
+      class="input input-sm text-[13px] w-full"
       placeholder="Phone"
       bind:value={party.phone}
       data-testid={`invoice-${side}-phone`}
@@ -205,7 +205,7 @@
       onkeydown={blurOnEnter}
     />
     <textarea
-      class="textarea textarea-sm w-full min-h-16"
+      class="textarea textarea-sm text-[13px] w-full min-h-16"
       placeholder="Address"
       bind:value={party.address}
       data-testid={`invoice-${side}-address`}
@@ -231,7 +231,7 @@
 {/snippet}
 
 {#if invoice}
-  <div class="px-6 py-5 max-w-4xl flex flex-col gap-4" data-testid="invoice-editor">
+  <div class="p-3 max-w-4xl flex flex-col gap-4" data-testid="invoice-editor">
     <div class="flex items-center gap-3">
       <i class="ph ph-file-text text-xl opacity-60"></i>
       <input
@@ -295,31 +295,31 @@
     </div>
 
     <div class="grid grid-cols-3 gap-3">
-      <label class="flex flex-col gap-1 text-xs opacity-80">
+      <label class="flex flex-col gap-1 text-[13px] opacity-80">
         PO number
         <input
-          class="input input-sm w-full"
+          class="input input-sm text-[13px] w-full"
           bind:value={poNumber}
           data-testid="invoice-po-number"
           onchange={() => app.updateInvoice(invoiceId, { poNumber })}
           onkeydown={blurOnEnter}
         />
       </label>
-      <label class="flex flex-col gap-1 text-xs opacity-80">
+      <label class="flex flex-col gap-1 text-[13px] opacity-80">
         Issued
         <input
           type="date"
-          class="input input-sm w-full"
+          class="input input-sm text-[13px] w-full"
           value={invoice.issueDate}
           data-testid="invoice-issue-date"
           onchange={(e) => e.currentTarget.value && app.updateInvoice(invoiceId, { issueDate: e.currentTarget.value })}
         />
       </label>
-      <label class="flex flex-col gap-1 text-xs opacity-80">
+      <label class="flex flex-col gap-1 text-[13px] opacity-80">
         Due
         <input
           type="date"
-          class="input input-sm w-full"
+          class="input input-sm text-[13px] w-full"
           value={invoice.dueDate ?? ''}
           data-testid="invoice-due-date"
           onchange={(e) => app.updateInvoice(invoiceId, { dueDate: e.currentTarget.value || null })}
@@ -342,11 +342,11 @@
           {#each items as item (item.id)}
             <InvoiceItemRow {item} />
           {:else}
-            <tr><td colspan="5" class="py-8 text-center opacity-40" data-testid="no-items">No line items yet</td></tr>
+            <tr class="text-[13px]"><td colspan="5" class="py-8 text-center opacity-40" data-testid="no-items">No line items yet</td></tr>
           {/each}
         </tbody>
         <tfoot>
-          <tr class="text-sm">
+          <tr class="text-[13px]">
             <td colspan="3" class="text-right font-normal opacity-70">Total</td>
             <td class="text-right tabular-nums font-semibold text-base-content" data-testid="invoice-total">{formatMoney(totalMicros)}</td>
             <td></td>
@@ -365,7 +365,7 @@
     </div>
 
     <textarea
-      class="textarea textarea-sm w-full min-h-20"
+      class="textarea textarea-sm text-[13px] w-full min-h-20"
       placeholder="Notes shown on the invoice"
       bind:value={notes}
       data-testid="invoice-notes"
@@ -374,7 +374,7 @@
 
     <div class="flex items-center gap-2 pt-2">
       {#if confirmingDelete}
-        <span class="text-xs opacity-70">Delete this invoice? Its tasks can be invoiced again.</span>
+        <span class="text-[13px] opacity-70">Delete this invoice? Its tasks can be invoiced again.</span>
         <button class="btn btn-ghost btn-xs text-error" data-testid="invoice-delete-confirm" onclick={() => app.deleteInvoice(invoiceId)}>Delete</button>
         <button class="btn btn-ghost btn-xs" onclick={() => (confirmingDelete = false)}>Cancel</button>
       {:else}

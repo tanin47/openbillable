@@ -16,7 +16,7 @@
   const totalSize = $derived(files.reduce((sum, f) => sum + f.size, 0))
 </script>
 
-<div class="px-6 py-5 max-w-4xl">
+<div class="p-3 max-w-4xl">
   <div class="flex items-center gap-3">
     <h1 class="text-xl font-semibold" data-testid="view-title">Files</h1>
     {#if files.length}

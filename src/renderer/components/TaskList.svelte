@@ -67,7 +67,7 @@
     Open the Inbox or a project from the sidebar
   </div>
 {:else}
-<div class="px-6 py-5 max-w-4xl">
+<div class="p-3 max-w-4xl">
   <div class="flex items-center gap-3">
     {#if project}<span class="size-3 rounded shrink-0" style:background={project.color}></span>{/if}
     <h1 class="text-xl font-semibold truncate" data-testid="view-title">{heading}</h1>
@@ -83,7 +83,7 @@
     </div>
   </div>
 
-  <form class="mt-4 mb-2 flex items-center gap-2 border border-base-content/10 rounded-lg px-3 focus-within:border-base-content/30" onsubmit={add}>
+  <form class="mt-3 mb-2 flex items-center gap-2 border border-base-content/10 rounded-lg px-3 focus-within:border-base-content/30" onsubmit={add}>
     <i class="ph ph-plus text-base opacity-50"></i>
     <input class="flex-1 bg-transparent py-2 outline-none" {placeholder} bind:value={title} data-testid="new-task" />
     <kbd class="kbd kbd-sm opacity-50">⏎</kbd>
