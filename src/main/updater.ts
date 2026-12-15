@@ -1,8 +1,45 @@
 import { spawn } from 'node:child_process'
 import * as path from 'node:path'
-import { app, autoUpdater, dialog } from 'electron'
+import { app, autoUpdater, dialog, shell } from 'electron'
 
 const CHECK_INTERVAL_MS = 60 * 60 * 1000
+const RELEASES_URL = 'https://github.com/tanin47/opentasklog/releases'
+const LATEST_RELEASE_URL = 'https://api.github.com/repos/tanin47/opentasklog/releases/latest'
+
+export function isNewerVersion(candidate: string, current: string): boolean {
+  const parse = (version: string) => version.replace(/^v/, '').split('-')[0].split('.').map((n) => Number(n) || 0)
+  const [a, b] = [parse(candidate), parse(current)]
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
+function startLinuxUpdateCheck() {
+  let notified = app.getVersion()
+  const check = async () => {
+    try {
+      const response = await fetch(LATEST_RELEASE_URL, { headers: { Accept: 'application/vnd.github+json' } })
+      if (!response.ok) return
+      const { tag_name: tag } = (await response.json()) as { tag_name?: string }
+      if (!tag || !isNewerVersion(tag, notified)) return
+      notified = tag.replace(/^v/, '')
+      const { response: button } = await dialog.showMessageBox({
+        type: 'info',
+        buttons: ['Download', 'Later'],
+        defaultId: 0,
+        cancelId: 1,
+        message: `OpenTasklog ${notified} is available`,
+        detail: `You have version ${app.getVersion()}. OpenTasklog doesn't update itself on Linux, so download the new version and install it to update.`,
+      })
+      if (button === 0) void shell.openExternal(`${RELEASES_URL}/tag/${encodeURIComponent(tag)}`)
+    } catch (e) {
+      console.error('Checking for updates failed', e)
+    }
+  }
+  void check()
+  setInterval(check, CHECK_INTERVAL_MS)
+}
 
 export function handleSquirrelEvent(): boolean {
   if (process.platform !== 'win32') return false
@@ -30,6 +67,7 @@ export function handleSquirrelEvent(): boolean {
 
 export function startAutoUpdater() {
   if (!app.isPackaged || process.mas) return
+  if (process.platform === 'linux') return startLinuxUpdateCheck()
   if (process.platform !== 'darwin' && process.platform !== 'win32') return
 
   try {

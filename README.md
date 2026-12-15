@@ -32,7 +32,7 @@ Download the installer for your system from the [latest GitHub release](https://
 - **Windows**: `OpenTasklog-<version>-Setup.exe`.
 - **Linux**: the `.deb` for Debian and Ubuntu, or the `.rpm` for Fedora and RHEL, for `x64` or `arm64`.
 
-On Mac and Windows, OpenTasklog updates itself when a new release comes out.
+On Mac and Windows, OpenTasklog updates itself when a new release comes out. On Linux, it doesn't update itself: it tells you when a new release is out, and you download and install the new `.deb` or `.rpm` yourself.
 
 ### Mac App Store
 
