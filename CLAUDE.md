@@ -17,6 +17,11 @@
 
 - Avoid the primary color (`btn-primary`, `text-primary`, `bg-primary`, …). In the sunset theme it's a bright orange that is too loud. Prefer low-key, neutral styles such as `btn-ghost`, base colors and opacity.
 
+## Font sizes
+
+- Use 13px (`text-[13px]`) as the default size for content such as nav items, task titles and the task view, including daisyUI `-sm` inputs and selects, which default to 12px.
+- Use `text-sm` sparingly. Keep `text-xs` for secondary text such as section headings, counts and text-link buttons.
+
 ## Buttons
 
 - For small secondary actions that read like a label and sit on their own under other content (e.g. "+ Start date", "Add time manually", "Completed · 3"), use a `<button>` styled as a text link instead of a ghost button, so it has no padding and lines up with the content above: `inline-flex items-center gap-1 self-start text-xs opacity-70 hover:opacity-100 cursor-pointer`. Don't add `hover:underline` because it underlines the icon too.

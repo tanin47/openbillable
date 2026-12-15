@@ -38,7 +38,7 @@
   {/if}
   <div class="flex flex-col">
     {#each items as item (item.id)}
-      <div class="group flex items-start gap-2 text-xs" data-testid={kind} data-text={item.text}>
+      <div class="group flex items-start gap-2 text-[13px]" data-testid={kind} data-text={item.text}>
         <div class="h-6 flex items-center shrink-0">
           <input
             type="checkbox"
@@ -74,7 +74,7 @@
     {/each}
   </div>
   {#if adding}
-    <div class="flex items-start gap-2 text-xs">
+    <div class="flex items-start gap-2 text-[13px]">
       <div class="h-6 flex items-center shrink-0"><i class="ph ph-plus text-base opacity-50"></i></div>
       <textarea
         class="flex-1 min-w-0 bg-transparent outline-none leading-6 resize-none overflow-hidden [field-sizing:content] break-words border-b border-base-content/20"

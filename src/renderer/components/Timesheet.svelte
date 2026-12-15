@@ -11,7 +11,7 @@
   const totalMs = $derived(rows.reduce((sum, r) => sum + r.ms, 0))
 </script>
 
-<div class="px-6 py-5 max-w-4xl">
+<div class="p-3 max-w-4xl">
   <div class="flex items-center gap-3">
     <h1 class="text-xl font-semibold" data-testid="view-title">Timesheet</h1>
     {#if rows.length}
@@ -32,7 +32,7 @@
         {#each rows as { task, ms } (task.id)}
           {@const project = app.project(task.projectId)}
           {@const running = app.running?.taskId === task.id}
-          <tr class="hover:bg-base-200" data-testid="timesheet-row" data-title={task.title}>
+          <tr class="hover:bg-base-200 text-[13px]" data-testid="timesheet-row" data-title={task.title}>
             <td>
               <button class="flex items-center gap-2 min-w-0 max-w-full text-left cursor-pointer" data-testid="timesheet-task" onclick={() => app.select(task)}>
                 {#if task.doneAt}<i class="ph ph-check-circle text-base opacity-60 shrink-0"></i>{/if}
@@ -52,7 +52,7 @@
       </tbody>
     </table>
   {:else}
-    <div class="py-16 flex flex-col items-center gap-2 opacity-40" data-testid="no-timesheet">
+    <div class="py-16 flex flex-col items-center gap-2 text-[13px] opacity-40" data-testid="no-timesheet">
       <i class="ph ph-clock text-4xl"></i>
       No time tracked yet
     </div>

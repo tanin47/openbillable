@@ -20,6 +20,7 @@
   let dragDepth = $state(0)
 
   const running = $derived(app.running?.taskId === task.id)
+  const project = $derived(app.project(task.projectId))
 
   const wholeMinute = (ms: number) => Math.floor(ms / 60000) * 60000
 
@@ -116,37 +117,49 @@
       }}
     ></textarea>
 
-    <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+    <label class="flex items-center gap-2 text-[13px] opacity-80 whitespace-nowrap">
       <i class="ph ph-folder text-base"></i>Project
-      <select
-        class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
-        value={task.projectId ?? ''}
-        data-testid="detail-project"
-        onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
-      >
-        <option value="">No project</option>
-        {#each app.projects as project (project.id)}
-          <option value={project.id}>{project.name}</option>
-        {/each}
-      </select>
+      <div class="select select-sm text-[13px] ml-auto min-w-0 flex-1 max-w-48">
+        {#if project}<span class="size-2.5 shrink-0 rounded-sm" style:background={project.color} data-testid="detail-project-color"></span>{/if}
+        <select
+          class="ms-0 ps-0"
+          value={task.projectId ?? ''}
+          data-testid="detail-project"
+          onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
+        >
+          <option value="">No project</option>
+          {#each app.projects as p (p.id)}
+            <option value={p.id}>{p.name}</option>
+          {/each}
+        </select>
+      </div>
     </label>
 
-    <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+    <label class="flex items-center gap-2 text-[13px] opacity-80 whitespace-nowrap">
       <i class="ph ph-flag text-base"></i>Priority
-      <select
-        class="select select-sm ml-auto min-w-0 flex-1 max-w-48"
-        value={String(task.priority)}
-        data-testid="detail-priority"
-        onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
-      >
-        <option value="0">None</option>
-        <option value="1">Low</option>
-        <option value="2">Medium</option>
-        <option value="3">High</option>
-      </select>
+      <div class="select select-sm text-[13px] ml-auto min-w-0 flex-1 max-w-48">
+        {#if task.priority}
+          <i
+            class={['ph ph-flag text-sm shrink-0', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
+            data-testid="detail-priority-icon"
+            data-priority={task.priority}
+          ></i>
+        {/if}
+        <select
+          class="ms-0 ps-0"
+          value={String(task.priority)}
+          data-testid="detail-priority"
+          onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
+        >
+          <option value="0">None</option>
+          <option value="1">Low</option>
+          <option value="2">Medium</option>
+          <option value="3">High</option>
+        </select>
+      </div>
     </label>
 
-    <div class="flex items-start gap-2 text-xs opacity-80 whitespace-nowrap">
+    <div class="flex items-start gap-2 text-[13px] opacity-80 whitespace-nowrap">
       <span class="flex items-center gap-2 h-6"><i class="ph ph-receipt text-base"></i>{task.invoices.length > 1 ? 'Invoices' : 'Invoice'}</span>
       <div class="ml-auto flex flex-wrap justify-end gap-0.5">
         {#each task.invoices as invoice (invoice.id)}
@@ -167,7 +180,7 @@
     {/key}
 
     <textarea
-      class="textarea textarea-sm w-full min-h-20"
+      class="textarea textarea-sm text-[13px] w-full min-h-20"
       placeholder="Notes"
       bind:value={notes}
       data-testid="detail-notes"
@@ -179,7 +192,7 @@
 
     <div class="flex items-center gap-3 border border-base-content/10 rounded-lg px-3 py-2">
       <div>
-        <div class="text-xs opacity-60">Total tracked</div>
+        <div class="text-[13px] opacity-60">Total tracked</div>
         <div class={['text-xl font-semibold tabular-nums', running && 'text-success']} data-testid="detail-total">{formatClock(app.taskMs(task))}</div>
       </div>
       {#if running}
@@ -199,7 +212,7 @@
         {#each entries as entry (entry.id)}
           <EntryRow {entry} />
         {:else}
-          {#if !adding}<p class="text-xs opacity-40 py-2">No time tracked yet</p>{/if}
+          {#if !adding}<p class="text-[13px] opacity-40 py-2">No time tracked yet</p>{/if}
         {/each}
       </div>
       {#if adding}
@@ -213,7 +226,7 @@
 
     <div class="mt-auto pt-4 flex items-center gap-2">
       {#if confirmingDelete}
-        <span class="text-xs opacity-70">Delete this task and its time?</span>
+        <span class="text-[13px] opacity-70">Delete this task and its time?</span>
         <button class="btn btn-ghost btn-xs text-error ml-auto" data-testid="task-delete-confirm" onclick={() => app.deleteTask(task.id)}>Delete</button>
         <button class="btn btn-ghost btn-xs" onclick={() => (confirmingDelete = false)}>Cancel</button>
       {:else}

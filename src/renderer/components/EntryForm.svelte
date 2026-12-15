@@ -37,17 +37,17 @@
 </script>
 
 <form class="flex flex-col gap-2 py-2 border-t border-base-content/10" onsubmit={submit} data-testid="entry-form">
-  <label class="flex items-center gap-2 text-xs opacity-80">
+  <label class="flex items-center gap-2 text-[13px] opacity-80">
     <span class="w-10">Start</span>
-    <input type="datetime-local" class="input input-xs flex-1" bind:value={start} data-testid="entry-start" />
+    <input type="datetime-local" class="input input-sm text-[13px] flex-1" bind:value={start} data-testid="entry-start" />
   </label>
   {#if endedAt !== null}
-    <label class="flex items-center gap-2 text-xs opacity-80">
+    <label class="flex items-center gap-2 text-[13px] opacity-80">
       <span class="w-10">End</span>
-      <input type="datetime-local" class="input input-xs flex-1" bind:value={end} data-testid="entry-end" />
+      <input type="datetime-local" class="input input-sm text-[13px] flex-1" bind:value={end} data-testid="entry-end" />
     </label>
   {/if}
-  {#if problem}<p class="text-xs text-error" data-testid="entry-problem">{problem}</p>{/if}
+  {#if problem}<p class="text-[13px] text-error" data-testid="entry-problem">{problem}</p>{/if}
   <div class="flex justify-end gap-1">
     <button type="button" class="btn btn-ghost btn-xs" onclick={oncancel}>Cancel</button>
     <button type="submit" class="btn btn-neutral btn-xs" disabled={!!problem} data-testid="entry-save">Save</button>

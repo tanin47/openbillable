@@ -5,7 +5,7 @@
   const totalMicros = $derived(app.invoices.reduce((sum, i) => sum + i.totalMicros, 0))
 </script>
 
-<div class="px-6 py-5 max-w-4xl">
+<div class="p-3 max-w-4xl">
   <div class="flex items-center gap-3">
     <h1 class="text-xl font-semibold" data-testid="view-title">Invoices</h1>
     {#if app.invoices.length}
@@ -31,7 +31,7 @@
       <tbody>
         {#each app.invoices as invoice (invoice.id)}
           <tr
-            class="hover:bg-base-200 cursor-pointer"
+            class="hover:bg-base-200 cursor-pointer text-[13px]"
             data-testid="invoice-row"
             data-invoice={invoice.number}
             onclick={() => app.show({ kind: 'invoice', invoiceId: invoice.id })}
@@ -47,7 +47,7 @@
       </tbody>
     </table>
   {:else}
-    <div class="py-16 flex flex-col items-center gap-2 opacity-40" data-testid="no-invoices">
+    <div class="py-16 flex flex-col items-center gap-2 text-[13px] opacity-40" data-testid="no-invoices">
       <i class="ph ph-receipt text-4xl"></i>
       No invoices yet
     </div>

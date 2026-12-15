@@ -20,11 +20,11 @@
 </script>
 
 {#snippet dateField(label: string, testid: string, value: string | null, min: string | null, max: string | null, clearable: boolean, onset: (v: string | null) => void)}
-  <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+  <label class="flex items-center gap-2 text-[13px] opacity-80 whitespace-nowrap">
     <i class="ph ph-calendar-blank text-base"></i><span data-testid="{testid}-label">{label}</span>
     <input
       type="date"
-      class="input input-sm ml-auto min-w-0 flex-1 max-w-40 relative ps-8! [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-2.5"
+      class="input input-sm text-[13px] ml-auto min-w-0 flex-1 max-w-40 relative ps-8! [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:left-2.5"
       value={value ?? ''}
       min={min ?? undefined}
       max={max ?? undefined}
@@ -41,7 +41,7 @@
       <i class="ph ph-x text-sm"></i>
     </button>
   </label>
-  <div class="flex justify-end gap-3 pr-8 -mt-2 text-xs">
+  <div class="flex justify-end gap-3 pr-8 -mt-2 text-[13px]">
     {#each presets as preset (preset.label)}
       <button
         type="button"
@@ -71,10 +71,10 @@
 {/if}
 
 {#if task.dueDate}
-  <label class="flex items-center gap-2 text-xs opacity-80 whitespace-nowrap">
+  <label class="flex items-center gap-2 text-[13px] opacity-80 whitespace-nowrap">
     <i class="ph ph-arrows-clockwise text-base"></i>Repeat
     <select
-      class="select select-sm ml-auto min-w-0 flex-1 max-w-40"
+      class="select select-sm text-[13px] ml-auto min-w-0 flex-1 max-w-40"
       value={task.repeat?.freq ?? ''}
       data-testid="{prefix}-repeat"
       onchange={(e) => {
@@ -93,14 +93,14 @@
     <span class="w-6 shrink-0"></span>
   </label>
   {#if task.repeat}
-    <div class="flex flex-wrap items-center gap-2 text-xs opacity-80 whitespace-nowrap pl-6">
+    <div class="flex flex-wrap items-center gap-2 text-[13px] opacity-80 whitespace-nowrap pl-6">
       {#if task.repeat.freq !== 'weekdays'}
         Every
         <input
           type="number"
           min="1"
           max="999"
-          class="input input-sm w-14"
+          class="input input-sm text-[13px] w-14"
           value={task.repeat.interval}
           data-testid="{prefix}-repeat-interval"
           onchange={(e) => {
@@ -112,7 +112,7 @@
         {repeatUnits[task.repeat.freq]}{task.repeat.interval === 1 ? '' : 's'}
       {/if}
       <select
-        class="select select-sm ml-auto w-auto shrink-0"
+        class="select select-sm text-[13px] ml-auto w-auto shrink-0"
         value={task.repeat.from}
         data-testid="{prefix}-repeat-from"
         onchange={(e) => setRepeat({ from: e.currentTarget.value as RepeatRule['from'] })}

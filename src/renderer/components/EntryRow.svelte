@@ -20,7 +20,7 @@
 {#if editing}
   <EntryForm startedAt={entry.startedAt} endedAt={entry.endedAt} onsave={save} oncancel={() => (editing = false)} />
 {:else}
-  <div class={['group relative flex items-center gap-2 py-1.5 whitespace-nowrap border-t border-base-content/10 text-xs', running && 'text-success']} data-testid="entry-row">
+  <div class={['group relative flex items-center gap-2 py-1.5 whitespace-nowrap border-t border-base-content/10 text-[13px]', running && 'text-success']} data-testid="entry-row">
     <span class="shrink-0 opacity-60">{formatDay(entry.startedAt, app.now)}</span>
     <span class="flex-1 min-w-0 truncate tabular-nums" data-testid="entry-range">
       {formatTime(entry.startedAt)} – {entry.endedAt === null ? 'now' : formatTime(entry.endedAt)}

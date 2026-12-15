@@ -46,7 +46,7 @@
   const blurOnEnter = (e: KeyboardEvent) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()
 </script>
 
-<tr class="group" data-testid="invoice-item">
+<tr class="group text-[13px]" data-testid="invoice-item">
   <td class="w-full">
     <div class="flex items-center gap-1">
       {#if item.taskId}
