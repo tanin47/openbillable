@@ -297,6 +297,20 @@ describe('Date views', () => {
         await addTask('Planned for today')
         await expect(rowDate('Planned for today')).toHaveText('Today')
     })
+
+    it('shows the running indicator on Next 7 days only for tasks not in Today or Tomorrow', async () => {
+        await byTestId('nav-tomorrow').click()
+        await addTask('Tracked tomorrow')
+        await taskRow('Tracked tomorrow').$('[data-testid="task-start"]').click()
+        await expect(byTestId('nav-tomorrow')).toHaveAttribute('data-running', 'true')
+        await expect(byTestId('nav-today')).toHaveAttribute('data-running', 'false')
+        await expect(byTestId('nav-next7')).toHaveAttribute('data-running', 'false')
+
+        await openTask('Tracked tomorrow')
+        await setInput('detail-due-date', day(3))
+        await expect(byTestId('nav-tomorrow')).toHaveAttribute('data-running', 'false')
+        await expect(byTestId('nav-next7')).toHaveAttribute('data-running', 'true')
+    })
 })
 
 describe('Repeating tasks', () => {
