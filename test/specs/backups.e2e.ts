@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
-import { SCHEMA_VERSION } from '../../src/main/database.ts'
 import { addTask, byTestId, openDialog, openTask, resetApp, taskRow } from '../pageobjects/app.ts'
+
+const SCHEMA_VERSION = fs.readdirSync(path.resolve('src/main/migrations')).filter((f) => f.endsWith('.sql')).length
 
 type TestHooks = {
     opentasklogTest: { backup: { folder: string; file: string; exportPath: string; opened: string[] }; backups: { tick(): void } }

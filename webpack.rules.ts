@@ -10,4 +10,8 @@ export const rules: Required<ModuleOptions>['rules'] = [
       target: 'es2022',
     },
   },
+  {
+    test: /\.sql$/,
+    type: 'asset/source',
+  },
 ];

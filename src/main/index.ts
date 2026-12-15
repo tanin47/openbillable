@@ -110,7 +110,7 @@ app.whenReady().then(async () => {
   if (!dbArg) migrateLegacyUserData(app.getPath('appData'), app.getPath('userData'))
   const dbPath = dbArg ? dbArg.slice('--db='.length) : path.join(app.getPath('userData'), 'opentasklog.sqlite')
   const testing = dbPath === ':memory:'
-  const db = openDatabase(dbPath)
+  const db = await openDatabase(dbPath, !app.isPackaged)
   const api = createApi(db)
   const notifications: { title: string; body: string }[] = []
 
