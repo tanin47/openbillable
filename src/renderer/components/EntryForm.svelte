@@ -14,11 +14,14 @@
     oncancel: () => void
   } = $props()
 
-  let start = $state(untrack(() => toLocalInput(startedAt)))
-  let end = $state(untrack(() => (endedAt === null ? '' : toLocalInput(endedAt))))
+  const initialStart = untrack(() => toLocalInput(startedAt))
+  const initialEnd = untrack(() => (endedAt === null ? '' : toLocalInput(endedAt)))
+  let start = $state(initialStart)
+  let end = $state(initialEnd)
 
-  const startMs = $derived(fromLocalInput(start))
-  const endMs = $derived(endedAt === null ? null : fromLocalInput(end))
+  // The inputs only show minutes, so an untouched value keeps the original seconds.
+  const startMs = $derived(start === initialStart ? startedAt : fromLocalInput(start))
+  const endMs = $derived(endedAt === null ? null : end === initialEnd ? endedAt : fromLocalInput(end))
   const problem = $derived.by(() => {
     if (!Number.isFinite(startMs)) return 'Enter a start time'
     if (endMs === null) return startMs > Date.now() ? "Start can't be in the future" : null
@@ -36,12 +39,12 @@
 <form class="flex flex-col gap-2 py-2 border-t border-base-content/10" onsubmit={submit} data-testid="entry-form">
   <label class="flex items-center gap-2 text-xs opacity-80">
     <span class="w-10">Start</span>
-    <input type="datetime-local" step="1" class="input input-xs flex-1" bind:value={start} data-testid="entry-start" />
+    <input type="datetime-local" class="input input-xs flex-1" bind:value={start} data-testid="entry-start" />
   </label>
   {#if endedAt !== null}
     <label class="flex items-center gap-2 text-xs opacity-80">
       <span class="w-10">End</span>
-      <input type="datetime-local" step="1" class="input input-xs flex-1" bind:value={end} data-testid="entry-end" />
+      <input type="datetime-local" class="input input-xs flex-1" bind:value={end} data-testid="entry-end" />
     </label>
   {/if}
   {#if problem}<p class="text-xs text-error" data-testid="entry-problem">{problem}</p>{/if}

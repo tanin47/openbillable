@@ -29,6 +29,28 @@ describe('Task dates', () => {
         await expect(rowDate('Dated task')).toHaveText('Tomorrow')
     })
 
+    it('sets the date with the Today and Tomorrow presets', async () => {
+        await addTask('Preset task')
+        await openTask('Preset task')
+
+        await byTestId('detail-due-date-today').click()
+        await expect(byTestId('detail-due-date')).toHaveValue(day(0))
+        await expect(rowDate('Preset task')).toHaveText('Today')
+
+        await byTestId('detail-due-date-tomorrow').click()
+        await expect(byTestId('detail-due-date')).toHaveValue(day(1))
+        await expect(rowDate('Preset task')).toHaveText('Tomorrow')
+
+        await byTestId('detail-add-start-date').click()
+        await expect(byTestId('detail-start-date-tomorrow')).toBeEnabled()
+        await byTestId('detail-start-date-today').click()
+        await expect(byTestId('detail-start-date')).toHaveValue(day(0))
+
+        await byTestId('detail-due-date-today').click()
+        await expect(byTestId('detail-due-date')).toHaveValue(day(0))
+        await expect(byTestId('detail-start-date-tomorrow')).toBeDisabled()
+    })
+
     it('adds a start date before the due date', async () => {
         await addTask('Range task')
         await openTask('Range task')

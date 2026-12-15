@@ -57,6 +57,27 @@ describe('Layout', () => {
         await expect(byTestId('entry-range')).toHaveText(expect.stringMatching(/^9:05\sAM – 11:30\sAM$/))
     })
 
+    it('puts the task panel header in the title bar and keeps it there while scrolling', async () => {
+        await addTask('Header task')
+        await openTask('Header task')
+        const detail = await byTestId('task-detail')
+        const status = await byTestId('detail-status')
+        const tabs = await byTestId('tabs')
+        expect(await detail.getLocation('y')).toBe(0)
+        expect(await status.getLocation('y')).toBeLessThan((await tabs.getLocation('y')) + (await tabs.getSize('height')))
+        expect(await tabs.getLocation('x') + (await tabs.getSize('width'))).toBeLessThanOrEqual(await detail.getLocation('x'))
+        await expect(status).toHaveText('Open task')
+
+        const scrolls = await browser.execute(() => {
+            const body = document.querySelector('[data-testid="detail-body"]')!
+            return getComputedStyle(body).overflowY === 'auto' && !body.contains(document.querySelector('[data-testid="detail-status"]'))
+        })
+        expect(scrolls).toBe(true)
+
+        await byTestId('detail-done').click()
+        await expect(status).toHaveText('Completed')
+    })
+
     it('collapses and expands the sidebar', async () => {
         await expect(byTestId('expand-sidebar')).not.toBeExisting()
         await byTestId('collapse-sidebar').click()
