@@ -43,9 +43,7 @@
   <span class={['flex-1 min-w-24 truncate leading-6', task.doneAt && 'line-through opacity-50']} title={task.title} data-testid="task-title">{task.title}</span>
   <div class="h-6 flex items-center gap-2 shrink-0 whitespace-nowrap">
     {#if blockers.length && !task.doneAt}
-      <span class="badge badge-sm badge-ghost gap-1 text-warning" title={blockers.map((b) => b.text).join('\n')} data-testid="task-blocked">
-        <i class="ph ph-prohibit"></i>Blocked{blockers.length > 1 ? ` · ${blockers.length}` : ''}
-      </span>
+      <i class="ph ph-prohibit text-sm shrink-0 text-warning" title={blockers.map((b) => b.text).join('\n')} data-testid="task-blocked"></i>
     {/if}
     {#if task.subtasks.length}
       <span class="flex items-center gap-1 tabular-nums opacity-60" title="Subtasks" data-testid="task-subtasks">
