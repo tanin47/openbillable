@@ -319,7 +319,7 @@ describe('Repeating tasks', () => {
         await byTestId('add-subtask').click()
         await byTestId('subtask-input').setValue('Collect numbers')
         await browser.keys('Enter')
-        await $('[data-testid="subtask"][data-title="Collect numbers"]').waitForExist()
+        await $('[data-testid="subtask"][data-text="Collect numbers"]').waitForExist()
         await browser.keys('Escape')
         await $('[data-testid="subtask-done"]').click()
         await expect(byTestId('subtasks-count')).toHaveText('1/1')
@@ -337,7 +337,7 @@ describe('Repeating tasks', () => {
         await expect(byTestId('detail-repeat-interval')).toHaveValue('2')
         await expect(byTestId('detail-priority')).toHaveValue('2')
         await expect(byTestId('subtasks-count')).toHaveText('0/1')
-        await expect($('[data-testid="subtask-title"]')).toHaveValue('Collect numbers')
+        await expect($('[data-testid="subtask-text"]')).toHaveValue('Collect numbers')
         await expect(byTestId('detail-total')).toHaveText('0:00:00')
     })
 

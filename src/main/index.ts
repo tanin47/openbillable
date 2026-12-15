@@ -270,7 +270,7 @@ app.whenReady().then(async () => {
           testAttachments.savePath = ''
           testAttachments.opened = []
           fakeMercury.reset()
-          db.exec('DELETE FROM attachments; DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM subtasks; DELETE FROM tasks; DELETE FROM projects;')
+          db.exec('DELETE FROM attachments; DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM checklist_items; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
           trackedEvents.length = 0
           monitor.reset()

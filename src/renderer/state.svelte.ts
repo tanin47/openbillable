@@ -10,9 +10,10 @@ import type {
   MercurySettingsInput,
   Project,
   ProjectInput,
+  ChecklistItemPatch,
+  ChecklistKind,
   RunningEntry,
   Task,
-  SubtaskPatch,
   TaskPatch,
 } from '../shared/types'
 import { api } from './api'
@@ -402,16 +403,16 @@ class AppState {
     return this.mutate(() => api.deleteTask(id))
   }
 
-  addSubtask(taskId: string, title: string) {
-    return this.mutate(() => api.addSubtask(taskId, title))
+  addChecklistItem(taskId: string, kind: ChecklistKind, text: string) {
+    return this.mutate(() => api.addChecklistItem(taskId, kind, text))
   }
 
-  updateSubtask(id: string, patch: SubtaskPatch) {
-    return this.mutate(() => api.updateSubtask(id, patch))
+  updateChecklistItem(id: string, patch: ChecklistItemPatch) {
+    return this.mutate(() => api.updateChecklistItem(id, patch))
   }
 
-  deleteSubtask(id: string) {
-    return this.mutate(() => api.deleteSubtask(id))
+  deleteChecklistItem(id: string) {
+    return this.mutate(() => api.deleteChecklistItem(id))
   }
 
   startTimer(taskId: string) {

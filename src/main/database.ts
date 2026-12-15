@@ -129,17 +129,18 @@ const migrations = [
   ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
   `,
   `
-  CREATE TABLE subtasks (
+  CREATE TABLE checklist_items (
     id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL REFERENCES tasks(id),
-    title TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('subtask', 'blocker')),
+    text TEXT NOT NULL,
     done_at INTEGER,
     position REAL NOT NULL,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
     deleted_at INTEGER
   );
-  CREATE INDEX subtasks_task_id ON subtasks(task_id, position);
+  CREATE INDEX checklist_items_task_id ON checklist_items(task_id, kind, position);
   `,
 ]
 
