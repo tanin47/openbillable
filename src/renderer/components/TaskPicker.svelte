@@ -10,7 +10,7 @@
   let projectFilter = $state('all')
   const selected = new SvelteSet<string>()
 
-  const available = $derived(app.tasks.filter((t) => t.doneAt && !t.invoices.some((i) => i.id === invoiceId)))
+  const available = $derived(app.tasks.filter((t) => t.doneAt && t.trackedMs > 0 && !t.invoices.some((i) => i.id === invoiceId)))
   const filtered = $derived(
     available.filter((t) => projectFilter === 'all' || (projectFilter === 'none' ? !t.projectId : t.projectId === projectFilter)),
   )
@@ -55,7 +55,7 @@
         <option value="none">No project</option>
       </select>
     </div>
-    <p class="text-xs opacity-60 -mt-1" data-testid="picker-remark">Only completed tasks are listed. A task can be on more than one invoice.</p>
+    <p class="text-xs opacity-60 -mt-1" data-testid="picker-remark">Only completed tasks with tracked time are listed. A task can be on more than one invoice.</p>
 
     <div class="max-h-96 overflow-y-auto flex flex-col gap-3">
       {#each groups as group (group.project?.id ?? 'none')}

@@ -21,7 +21,7 @@
 
 <div
   class={[
-    'group min-w-80 flex items-start gap-2 px-2 py-0.5 rounded-md border cursor-pointer',
+    'group min-w-80 flex items-start gap-2 px-2 py-0.5 rounded-md border cursor-pointer text-xs',
     running ? 'bg-success/10 border-success/30' : selected ? 'bg-base-200 border-base-content/10' : 'border-transparent hover:bg-base-200',
   ]}
   data-testid="task-row"
@@ -41,6 +41,11 @@
   </div>
   <span class={['flex-1 min-w-0 break-words leading-6', task.doneAt && 'line-through opacity-50']} data-testid="task-title">{task.title}</span>
   <div class="h-6 flex items-center gap-2 shrink-0 whitespace-nowrap">
+    {#if task.subtasks.length}
+      <span class="flex items-center gap-1 tabular-nums opacity-60" title="Subtasks" data-testid="task-subtasks">
+        <i class="ph ph-list-checks text-sm"></i>{task.subtasks.filter((s) => s.doneAt).length}/{task.subtasks.length}
+      </span>
+    {/if}
     {#if task.priority && !task.doneAt}
       <i
         class={['ph ph-flag text-sm shrink-0', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
@@ -85,13 +90,9 @@
         <i class="ph ph-receipt"></i>{task.invoices.length} invoices
       </span>
     {/if}
-    {#if showProject}
-      <span class="badge badge-sm badge-ghost gap-1.5 opacity-70" title={project?.name}>
-        {#if project}
-          <span class="size-2 shrink-0 rounded-sm" style:background={project.color}></span><span class="max-w-[6ch] truncate">{project.name}</span>
-        {:else}
-          <i class="ph ph-tray"></i>No project
-        {/if}
+    {#if showProject && project}
+      <span class="badge badge-sm badge-ghost gap-1.5 opacity-70" title={project.name} data-testid="task-project">
+        <span class="size-2 shrink-0 rounded-sm" style:background={project.color}></span><span class="max-w-[6ch] truncate">{project.name}</span>
       </span>
     {/if}
     {#if running}

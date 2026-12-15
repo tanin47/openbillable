@@ -18,8 +18,20 @@ export interface Task {
   priority: Priority
   repeat: RepeatRule | null
   invoices: TaskInvoice[]
+  subtasks: Subtask[]
   createdAt: number
   trackedMs: number
+}
+
+export interface Subtask {
+  id: string
+  title: string
+  doneAt: number | null
+}
+
+export interface SubtaskPatch {
+  title?: string
+  done?: boolean
 }
 
 export type Priority = 0 | 1 | 2 | 3

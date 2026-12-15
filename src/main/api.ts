@@ -15,6 +15,8 @@ import type {
   Project,
   ProjectInput,
   RunningEntry,
+  Subtask,
+  SubtaskPatch,
   Task,
   TaskPatch,
   TimeEntry,
@@ -114,7 +116,14 @@ export function createApi(db: DatabaseSync) {
       )) {
         taskInvoices.set(row.taskId, [...(taskInvoices.get(row.taskId) ?? []), { id: row.id, number: row.number }])
       }
-      const tasks = all<Omit<Task, 'invoices' | 'repeat'> & { repeat: string | null }>(
+      const taskSubtasks = new Map<string, Subtask[]>()
+      for (const { taskId, ...subtask } of all<Subtask & { taskId: string }>(
+        `SELECT task_id AS taskId, id, title, done_at AS doneAt FROM subtasks
+         WHERE deleted_at IS NULL ORDER BY position, id`,
+      )) {
+        taskSubtasks.set(taskId, [...(taskSubtasks.get(taskId) ?? []), subtask])
+      }
+      const tasks = all<Omit<Task, 'invoices' | 'repeat' | 'subtasks'> & { repeat: string | null }>(
         `SELECT t.id, t.project_id AS projectId, t.title, t.notes, t.done_at AS doneAt, t.start_date AS startDate, t.due_date AS dueDate, t.priority, t.repeat_rule AS repeat, t.created_at AS createdAt,
            COALESCE((
              SELECT SUM(e.ended_at - e.started_at) FROM time_entries e
@@ -122,7 +131,7 @@ export function createApi(db: DatabaseSync) {
            ), 0) AS trackedMs
          FROM tasks t
          WHERE t.deleted_at IS NULL ORDER BY t.created_at DESC, t.id DESC`,
-      ).map((t) => ({ ...t, repeat: parseRepeat(t.repeat), invoices: taskInvoices.get(t.id) ?? [] }))
+      ).map((t) => ({ ...t, repeat: parseRepeat(t.repeat), invoices: taskInvoices.get(t.id) ?? [], subtasks: taskSubtasks.get(t.id) ?? [] }))
       const running = get<RunningEntry>(
         'SELECT id, task_id AS taskId, started_at AS startedAt FROM time_entries WHERE ended_at IS NULL AND deleted_at IS NULL',
       )
@@ -266,6 +275,16 @@ export function createApi(db: DatabaseSync) {
               uuidv7(), nextId, now, attachmentId,
             )
           }
+          for (const { id: subtaskId } of all<{ id: string }>(
+            'SELECT id FROM subtasks WHERE task_id = ? AND deleted_at IS NULL ORDER BY position, id',
+            id,
+          )) {
+            run(
+              `INSERT INTO subtasks (id, task_id, title, position, created_at, updated_at)
+               SELECT ?, ?, title, position, ?, ? FROM subtasks WHERE id = ?`,
+              uuidv7(), nextId, now, now, subtaskId,
+            )
+          }
           run('UPDATE tasks SET repeat_rule = NULL WHERE id = ?', id)
         }
       })
@@ -279,8 +298,47 @@ export function createApi(db: DatabaseSync) {
           now, now, now, id,
         )
         run('UPDATE attachments SET deleted_at = ?, updated_at = ? WHERE task_id = ? AND deleted_at IS NULL', now, now, id)
+        run('UPDATE subtasks SET deleted_at = ?, updated_at = ? WHERE task_id = ? AND deleted_at IS NULL', now, now, id)
         run('UPDATE tasks SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
       })
+    },
+
+    addSubtask(taskId: string, title: string): string {
+      requireTask(taskId)
+      const text = requireText(title, 'Subtask')
+      const { position } = get<{ position: number }>(
+        'SELECT COALESCE(MAX(position), 0) + 1 AS position FROM subtasks WHERE task_id = ? AND deleted_at IS NULL',
+        taskId,
+      )!
+      const id = uuidv7()
+      const now = Date.now()
+      run(
+        'INSERT INTO subtasks (id, task_id, title, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        id, taskId, text, position, now, now,
+      )
+      return id
+    },
+
+    updateSubtask(id: string, patch: SubtaskPatch): void {
+      if (!get('SELECT id FROM subtasks WHERE id = ? AND deleted_at IS NULL', id)) throw new Error('Subtask not found')
+      const now = Date.now()
+      const sets: string[] = []
+      const params: SQLInputValue[] = []
+      if (patch.title !== undefined) {
+        sets.push('title = ?')
+        params.push(requireText(patch.title, 'Subtask'))
+      }
+      if (patch.done !== undefined) {
+        sets.push('done_at = ?')
+        params.push(patch.done ? now : null)
+      }
+      if (sets.length === 0) return
+      run(`UPDATE subtasks SET ${sets.join(', ')}, updated_at = ? WHERE id = ?`, ...params, now, id)
+    },
+
+    deleteSubtask(id: string): void {
+      const now = Date.now()
+      run('UPDATE subtasks SET deleted_at = ?, updated_at = ? WHERE id = ?', now, now, id)
     },
 
     startTimer(taskId: string): string {

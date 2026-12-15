@@ -12,6 +12,7 @@ import type {
   ProjectInput,
   RunningEntry,
   Task,
+  SubtaskPatch,
   TaskPatch,
 } from '../shared/types'
 import { api } from './api'
@@ -27,6 +28,7 @@ export type View =
   | { kind: 'invoices' }
   | { kind: 'invoice'; invoiceId: string }
   | { kind: 'files' }
+  | { kind: 'timesheet' }
 
 export const viewKey = (view: View): string =>
   view.kind === 'project' ? `project:${view.projectId}` : view.kind === 'invoice' ? `invoice:${view.invoiceId}` : view.kind
@@ -398,6 +400,18 @@ class AppState {
 
   deleteTask(id: string) {
     return this.mutate(() => api.deleteTask(id))
+  }
+
+  addSubtask(taskId: string, title: string) {
+    return this.mutate(() => api.addSubtask(taskId, title))
+  }
+
+  updateSubtask(id: string, patch: SubtaskPatch) {
+    return this.mutate(() => api.updateSubtask(id, patch))
+  }
+
+  deleteSubtask(id: string) {
+    return this.mutate(() => api.deleteSubtask(id))
   }
 
   startTimer(taskId: string) {
