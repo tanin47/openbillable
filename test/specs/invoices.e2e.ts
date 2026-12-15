@@ -86,21 +86,20 @@ describe('Invoices', () => {
 
         await newInvoice()
         await openDialog('add-tasks', 'task-picker')
-        await expect(byTestId('picker-remark')).toHaveText('Only completed tasks are listed. A task can be on more than one invoice.')
+        await expect(byTestId('picker-remark')).toHaveText('Only completed tasks with tracked time are listed. A task can be on more than one invoice.')
         await expect($('[data-testid="picker-task"][data-task-title="Still open"]')).not.toBeExisting()
-        for (const title of ['Homepage redesign', 'Checkout bug']) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
+        await expect($('[data-testid="picker-task"][data-task-title="Checkout bug"]')).not.toBeExisting()
+        for (const title of ['Homepage redesign']) await $(`[data-testid="picker-task"][data-task-title="${title}"] input`).click()
         await byTestId('picker-add').click()
         await expect(byTestId('task-picker')).not.toBeExisting()
 
-        await expect(items()).toBeElementsArrayOfSize(2)
+        await expect(items()).toBeElementsArrayOfSize(1)
         const today = new Date()
         const todayText = `${today.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${today.getFullYear()}`
-        await expect(item(1, 'item-description')).toHaveValue(`Homepage redesign (${todayText})`)
-        await expect(item(1, 'item-quantity')).toHaveValue('1.5')
-        await expect(item(1, 'item-rate')).toHaveValue('150.00')
-        await expect(item(1, 'item-amount')).toHaveText('$225.00')
-        await expect(item(0, 'item-description')).toHaveValue('Checkout bug')
-        await expect(item(0, 'item-quantity')).toHaveValue('0')
+        await expect(item(0, 'item-description')).toHaveValue(`Homepage redesign (${todayText})`)
+        await expect(item(0, 'item-quantity')).toHaveValue('1.5')
+        await expect(item(0, 'item-rate')).toHaveValue('150.00')
+        await expect(item(0, 'item-amount')).toHaveText('$225.00')
         await expect(byTestId('invoice-total')).toHaveText('$225.00')
 
         await openDialog('add-tasks', 'task-picker')
@@ -112,7 +111,9 @@ describe('Invoices', () => {
         await addProject('Acme Website', '', '100')
         await addTask('Invoiced task')
         await addTask('Other task')
+        await trackTime('Invoiced task', 9, 10)
         await completeTask('Invoiced task')
+        await trackTime('Other task', 9, 10)
         await completeTask('Other task')
         await newInvoice()
         await importTasks('Invoiced task')
@@ -143,6 +144,7 @@ describe('Invoices', () => {
     it('puts a task on more than one invoice', async () => {
         await addProject('Acme Website', '', '100')
         await addTask('Shared task')
+        await trackTime('Shared task', 9, 10)
         await completeTask('Shared task')
         await newInvoice()
         await importTasks('Shared task')
@@ -389,6 +391,7 @@ describe('Invoices', () => {
     it('deletes an invoice and frees its tasks', async () => {
         await addProject('Acme Website', '', '100')
         await addTask('Billed task')
+        await trackTime('Billed task', 9, 10)
         await completeTask('Billed task')
         await newInvoice()
         await importTasks('Billed task')
@@ -411,6 +414,7 @@ describe('Invoices', () => {
 
     it('keeps the line item when its task is deleted', async () => {
         await addTask('Deleted later')
+        await trackTime('Deleted later', 9, 10)
         await completeTask('Deleted later')
         await newInvoice()
         await importTasks('Deleted later')
@@ -422,7 +426,7 @@ describe('Invoices', () => {
         await byTestId('task-delete-confirm').click()
 
         await tab('INV-0001').click()
-        await expect(item(0, 'item-description')).toHaveValue('Deleted later')
+        await expect(item(0, 'item-description')).toHaveValue(expect.stringContaining('Deleted later'))
         await expect(item(0, 'item-task')).toBeDisabled()
     })
 

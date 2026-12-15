@@ -8,6 +8,7 @@
   import EntryForm from './EntryForm.svelte'
   import TaskSchedule from './TaskSchedule.svelte'
   import TaskAttachments from './TaskAttachments.svelte'
+  import TaskChecklist from './TaskChecklist.svelte'
 
   let { task, width }: { task: Task; width: number } = $props()
 
@@ -159,6 +160,11 @@
     </div>
 
     <TaskSchedule {task} prefix="detail" />
+
+    {#key task.id}
+      <TaskChecklist taskId={task.id} kind="blocker" items={task.blockers} />
+      <TaskChecklist taskId={task.id} kind="subtask" items={task.subtasks} />
+    {/key}
 
     <textarea
       class="textarea textarea-sm w-full min-h-20"

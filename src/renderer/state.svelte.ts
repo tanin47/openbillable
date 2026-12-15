@@ -10,6 +10,8 @@ import type {
   MercurySettingsInput,
   Project,
   ProjectInput,
+  ChecklistItemPatch,
+  ChecklistKind,
   RunningEntry,
   Task,
   TaskPatch,
@@ -27,6 +29,7 @@ export type View =
   | { kind: 'invoices' }
   | { kind: 'invoice'; invoiceId: string }
   | { kind: 'files' }
+  | { kind: 'timesheet' }
 
 export const viewKey = (view: View): string =>
   view.kind === 'project' ? `project:${view.projectId}` : view.kind === 'invoice' ? `invoice:${view.invoiceId}` : view.kind
@@ -398,6 +401,18 @@ class AppState {
 
   deleteTask(id: string) {
     return this.mutate(() => api.deleteTask(id))
+  }
+
+  addChecklistItem(taskId: string, kind: ChecklistKind, text: string) {
+    return this.mutate(() => api.addChecklistItem(taskId, kind, text))
+  }
+
+  updateChecklistItem(id: string, patch: ChecklistItemPatch) {
+    return this.mutate(() => api.updateChecklistItem(id, patch))
+  }
+
+  deleteChecklistItem(id: string) {
+    return this.mutate(() => api.deleteChecklistItem(id))
   }
 
   startTimer(taskId: string) {

@@ -18,8 +18,23 @@ export interface Task {
   priority: Priority
   repeat: RepeatRule | null
   invoices: TaskInvoice[]
+  subtasks: ChecklistItem[]
+  blockers: ChecklistItem[]
   createdAt: number
   trackedMs: number
+}
+
+export type ChecklistKind = 'subtask' | 'blocker'
+
+export interface ChecklistItem {
+  id: string
+  text: string
+  doneAt: number | null
+}
+
+export interface ChecklistItemPatch {
+  text?: string
+  done?: boolean
 }
 
 export type Priority = 0 | 1 | 2 | 3

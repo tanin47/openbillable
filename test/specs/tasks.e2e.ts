@@ -9,7 +9,8 @@ describe('Tasks and projects', () => {
         await expect(byTestId('nav-inbox')).toHaveText(expect.stringContaining('1'))
 
         await byTestId('nav-all').click()
-        await expect(taskRow('Renew domain names')).toHaveText(expect.stringContaining('No project'))
+        await expect(taskRow('Renew domain names')).toBeDisplayed()
+        await expect(taskRow('Renew domain names').$('[data-testid="task-project"]')).not.toBeExisting()
     })
 
     it('adds a task to a project', async () => {

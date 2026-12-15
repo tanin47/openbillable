@@ -128,6 +128,20 @@ const migrations = [
   `
   ALTER TABLE tasks ADD COLUMN priority INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  CREATE TABLE checklist_items (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(id),
+    kind TEXT NOT NULL CHECK (kind IN ('subtask', 'blocker')),
+    text TEXT NOT NULL,
+    done_at INTEGER,
+    position REAL NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER
+  );
+  CREATE INDEX checklist_items_task_id ON checklist_items(task_id, kind, position);
+  `,
 ]
 
 export const SCHEMA_VERSION = migrations.length
