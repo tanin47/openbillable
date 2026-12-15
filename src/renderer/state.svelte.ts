@@ -190,6 +190,7 @@ class AppState {
     if (!task) return false
     if (view.kind === 'project') return task.projectId === view.projectId
     if (view.kind === 'inbox') return !task.projectId
+    if (view.kind === 'next7' && (inDateView(task, 'today', this.now) || inDateView(task, 'tomorrow', this.now))) return false
     if (isDateView(view)) return inDateView(task, view.kind, this.now)
     return false
   }
