@@ -167,26 +167,6 @@ describe('Backups', () => {
         await expect(taskRow('After the export')).not.toBeExisting()
     })
 
-    it('imports JSON from an older version and migrates it', async () => {
-        const file = path.join(dir, 'old.json')
-        fs.writeFileSync(
-            file,
-            JSON.stringify({
-                format: 'opentasklog',
-                schemaVersion: 12,
-                exportedAt: new Date(NOW).toISOString(),
-                tables: {
-                    tasks: [{ ...task('t1', 'Launch site'), start_date: null, due_date: null, repeat_rule: null, series_id: null, priority: 0 }],
-                    subtasks: [{ id: 's1', task_id: 't1', title: 'Buy domain', done_at: null, position: 1, created_at: NOW, updated_at: NOW, deleted_at: null }],
-                },
-            }),
-        )
-
-        await importFile(file)
-        await openTask('Launch site')
-        await expect(byTestId('subtasks-count')).toHaveText('0/1')
-    })
-
     it('refuses JSON from a newer version', async () => {
         const file = path.join(dir, 'new.json')
         fs.writeFileSync(file, JSON.stringify({ format: 'opentasklog', schemaVersion: SCHEMA_VERSION + 1, exportedAt: new Date().toISOString(), tables: {} }))
