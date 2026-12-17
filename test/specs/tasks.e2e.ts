@@ -31,6 +31,7 @@ describe('Tasks and projects', () => {
         await addTask('Write proposal')
 
         await openTask('Write proposal')
+        await expect(byTestId('detail-project').$('option=Globex API').$('span')).toExist()
         await byTestId('detail-project').selectByVisibleText('Globex API')
         await expect(taskRow('Write proposal')).not.toBeExisting()
 

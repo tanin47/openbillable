@@ -47,3 +47,50 @@ html, body {
 .textarea {
   padding-block: 0.25rem;
 }
+
+.rich-select {
+  appearance: base-select;
+  border: none;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+  color: inherit;
+
+  &::picker-icon {
+    display: none;
+  }
+
+  &::picker(select) {
+    appearance: base-select;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    border-radius: var(--radius-field);
+    background: var(--color-base-100);
+    color: var(--color-base-content);
+    padding: 0.25rem;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.2);
+  }
+
+  option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius-field);
+    font-size: 13px;
+
+    &::checkmark {
+      display: none;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+      outline: none;
+    }
+
+    &:checked {
+      font-weight: 600;
+    }
+  }
+}
