@@ -12,7 +12,7 @@ const minutes = (ms: number) => Math.round(ms / 60000)
 
 export function startAnalytics(enabled: boolean): Track {
   if (!enabled || !APTABASE_APP_KEY) return () => {}
-  void initialize(APTABASE_APP_KEY)
+  void initialize(APTABASE_APP_KEY, { host: 'https://atb.superintendent.app' })
   return (event, props) => void trackEvent(event, props).catch(() => {})
 }
 
