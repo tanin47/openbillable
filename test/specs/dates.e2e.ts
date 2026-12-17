@@ -164,6 +164,7 @@ describe('Task dates', () => {
         await browser.refresh()
         await openTask('Same day high')
         await expect(byTestId('detail-priority')).toHaveValue('3')
+        await expect(byTestId('detail-priority').$('option[value="3"] i.text-error')).toExist()
         await expect(byTestId('detail-priority-icon')).toHaveAttribute('data-priority', '3')
         await openTask('Same day none')
         await expect(byTestId('detail-priority-icon')).not.toBeExisting()

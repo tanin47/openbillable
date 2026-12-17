@@ -122,14 +122,14 @@
       <div class="select select-sm text-[13px] ml-auto min-w-0 flex-1 max-w-48">
         {#if project}<span class="size-2.5 shrink-0 rounded-sm" style:background={project.color} data-testid="detail-project-color"></span>{/if}
         <select
-          class="ms-0 ps-0"
+          class="rich-select ms-0 ps-0"
           value={task.projectId ?? ''}
           data-testid="detail-project"
           onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
         >
-          <option value="">No project</option>
+          <option value=""><span class="size-2.5 shrink-0 rounded-sm border border-base-content/30"></span>No project</option>
           {#each app.projects as p (p.id)}
-            <option value={p.id}>{p.name}</option>
+            <option value={p.id}><span class="size-2.5 shrink-0 rounded-sm" style:background={p.color}></span>{p.name}</option>
           {/each}
         </select>
       </div>
@@ -146,15 +146,15 @@
           ></i>
         {/if}
         <select
-          class="ms-0 ps-0"
+          class="rich-select ms-0 ps-0"
           value={String(task.priority)}
           data-testid="detail-priority"
           onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
         >
-          <option value="0">None</option>
-          <option value="1">Low</option>
-          <option value="2">Medium</option>
-          <option value="3">High</option>
+          <option value="0"><i class="ph ph-flag text-sm shrink-0 opacity-20"></i>None</option>
+          <option value="1"><i class="ph ph-flag text-sm shrink-0 opacity-50"></i>Low</option>
+          <option value="2"><i class="ph ph-flag text-sm shrink-0 text-info"></i>Medium</option>
+          <option value="3"><i class="ph ph-flag text-sm shrink-0 text-error"></i>High</option>
         </select>
       </div>
     </label>
