@@ -5,6 +5,7 @@ import { DefinePlugin, IgnorePlugin } from 'webpack';
 import type { Compiler, Configuration } from 'webpack';
 
 import { rules } from './webpack.rules';
+import { sentryPlugins } from './webpack.sentry';
 
 if (fs.existsSync(path.resolve(__dirname, '.env'))) process.loadEnvFile(path.resolve(__dirname, '.env'));
 
@@ -25,5 +26,6 @@ export const mainConfig: Configuration = {
       APTABASE_APP_KEY: JSON.stringify(process.env.APTABASE_APP_KEY ?? ''),
       SENTRY_ENVIRONMENT: JSON.stringify(process.env.SENTRY_ENVIRONMENT ?? 'development'),
     }),
+    ...sentryPlugins(),
   ],
 };
