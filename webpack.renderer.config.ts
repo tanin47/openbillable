@@ -1,6 +1,7 @@
 import type { Configuration } from 'webpack';
 
 import { rules } from './webpack.rules';
+import { sentryPlugins } from './webpack.sentry';
 
 export const rendererConfig = (_env: unknown, args: Record<string, unknown>): Configuration => {
   const production = args.mode === 'production'
@@ -95,6 +96,7 @@ export const rendererConfig = (_env: unknown, args: Record<string, unknown>): Co
       mainFields: ['svelte', 'browser', '...'],
       conditionNames: ['svelte', 'browser', '...'],
     },
+    plugins: sentryPlugins(),
     devtool: production ? 'hidden-source-map' : 'cheap-module-source-map',
   }
 };

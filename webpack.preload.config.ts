@@ -1,6 +1,7 @@
 import type { Compiler, Configuration } from 'webpack';
 
 import { rules } from './webpack.rules';
+import { sentryPlugins } from './webpack.sentry';
 
 // The dev server injects its HMR client (which imports `events`) into the
 // preload bundle. Forge marks `events` as an external for sandboxed preloads,
@@ -28,5 +29,5 @@ export const preloadConfig: Configuration = {
   resolve: {
     extensions: ['.js', '.ts', '.json'],
   },
-  plugins: [new BundleEventsPlugin()],
+  plugins: [new BundleEventsPlugin(), ...sentryPlugins()],
 };

@@ -12,6 +12,7 @@ import { migrateLegacyUserData } from './legacy'
 import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
 import { createMonitor, type Handlers, type MonitorHost } from './monitor'
+import { startSentry } from './sentry'
 import { handleSquirrelEvent, startAutoUpdater } from './updater'
 
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string
@@ -91,9 +92,10 @@ function createFakeMercury() {
   }
 }
 
+const squirrelEvent = handleSquirrelEvent()
+if (!squirrelEvent && !process.argv.includes('--db=:memory:')) startSentry()
 protocol.registerSchemesAsPrivileged([{ scheme: ATTACHMENT_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
 
-const squirrelEvent = handleSquirrelEvent()
 const trackedEvents: TrackedEvent[] = []
 const track: Track = process.argv.includes('--db=:memory:')
   ? (event, props) => void trackedEvents.push({ event, props })
