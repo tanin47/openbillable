@@ -46,7 +46,7 @@ export const DATE_VIEWS: { kind: DateViewKind; label: string; icon: string }[] =
 
 const isDateView = (view: View): view is { kind: DateViewKind } => DATE_VIEWS.some((d) => d.kind === view.kind)
 
-function addDays(ms: number, days: number): string {
+export function addDays(ms: number, days: number): string {
   const d = new Date(ms)
   return toDateInput(new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime())
 }

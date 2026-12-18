@@ -8,9 +8,11 @@ describe('Tasks and projects', () => {
         await addTask('Renew domain names')
         await expect(byTestId('nav-inbox')).toHaveText(expect.stringContaining('1'))
 
+        await expect(taskRow('Renew domain names').$('[data-testid="task-project"]')).not.toBeExisting()
+
         await byTestId('nav-all').click()
         await expect(taskRow('Renew domain names')).toBeDisplayed()
-        await expect(taskRow('Renew domain names').$('[data-testid="task-project"]')).not.toBeExisting()
+        await expect(taskRow('Renew domain names').$('[data-testid="task-project"] button')).toHaveText('No project')
     })
 
     it('adds a task to a project', async () => {
@@ -42,6 +44,50 @@ describe('Tasks and projects', () => {
         await expect(byTestId('detail-project-color')).not.toBeExisting()
         await byTestId('nav-inbox').click()
         await expect(taskRow('Write proposal')).toBeDisplayed()
+    })
+
+    it('changes the priority from the task list', async () => {
+        await addTask('Pay invoices')
+        await openTask('Pay invoices')
+        await byTestId('detail-priority').selectByAttribute('value', '1')
+        await byTestId('nav-all').click()
+        await expect(byTestId('detail-title')).not.toBeExisting()
+
+        const priority = taskRow('Pay invoices').$('[data-testid="task-priority"]')
+        await priority.click()
+        await priority.$('option[value="3"]').click()
+        await expect(priority).toHaveAttribute('data-priority', '3')
+        await expect(priority.$('button i.text-error')).toBeDisplayed()
+        await expect(byTestId('detail-title')).not.toBeExisting()
+
+        await priority.click()
+        await priority.$('option[value="0"]').click()
+        await expect(priority).not.toBeExisting()
+    })
+
+    it('changes the project from the task list', async () => {
+        await addProject('Globex API')
+        await addProject('Acme Website')
+        await addTask('Write proposal')
+        await byTestId('nav-all').click()
+
+        const badge = () => taskRow('Write proposal').$('[data-testid="task-project"]')
+        await expect(badge().$('button')).toHaveText('Acme Website')
+        await badge().click()
+        await badge().$('option=Globex API').click()
+        await expect(badge().$('button')).toHaveText('Globex API')
+        await expect(byTestId('detail-title')).not.toBeExisting()
+
+        await badge().click()
+        await badge().$('option=No project').click()
+        await expect(badge().$('button')).toHaveText('No project')
+        await byTestId('nav-inbox').click()
+        await expect(taskRow('Write proposal')).toBeDisplayed()
+
+        await byTestId('nav-all').click()
+        await badge().click()
+        await badge().$('option=Acme Website').click()
+        await expect(badge().$('button')).toHaveText('Acme Website')
     })
 
     it('truncates a long title in the task list, wraps it in the task view, and renames the task', async () => {

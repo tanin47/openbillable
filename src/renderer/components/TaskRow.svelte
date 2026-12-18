@@ -1,9 +1,14 @@
 <script lang="ts">
-  import type { Task } from '../../shared/types'
+  import type { Priority, Task } from '../../shared/types'
   import { app } from '../state.svelte'
   import { formatDateRange, formatDueDate, isOverdue } from '../format'
 
-  let { task, showProject, onschedule }: { task: Task; showProject: boolean; onschedule: (anchor: HTMLElement) => void } = $props()
+  let {
+    task,
+    showProject,
+    onschedule,
+    onmenu,
+  }: { task: Task; showProject: boolean; onschedule: (anchor: HTMLElement) => void; onmenu: (x: number, y: number) => void } = $props()
 
   const running = $derived(app.running?.taskId === task.id)
   const selected = $derived(app.selectedTaskId === task.id)
@@ -29,6 +34,10 @@
   data-task-title={task.title}
   data-running={running}
   onclick={() => app.select(task)}
+  oncontextmenu={(e) => {
+    e.preventDefault()
+    onmenu(e.clientX, e.clientY)
+  }}
 >
   <div class="h-6 flex items-center shrink-0">
     <input
@@ -51,12 +60,23 @@
       </span>
     {/if}
     {#if task.priority && !task.doneAt}
-      <i
-        class={['ph ph-flag text-sm shrink-0', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}
+      <select
+        class="rich-select shrink-0"
+        value={String(task.priority)}
         title="{['', 'Low', 'Medium', 'High'][task.priority]} priority"
         data-testid="task-priority"
         data-priority={task.priority}
-      ></i>
+        onclick={(e) => e.stopPropagation()}
+        onchange={(e) => app.updateTask(task.id, { priority: Number(e.currentTarget.value) as Priority })}
+      >
+        <button class="flex items-center rounded px-0.5 -mx-0.5 cursor-pointer hover:bg-base-content/10">
+          <i class={['ph ph-flag text-sm', task.priority === 3 ? 'text-error' : task.priority === 2 ? 'text-info' : 'opacity-50']}></i>
+        </button>
+        <option value="0"><i class="ph ph-flag text-sm shrink-0 opacity-20"></i>None</option>
+        <option value="1"><i class="ph ph-flag text-sm shrink-0 opacity-50"></i>Low</option>
+        <option value="2"><i class="ph ph-flag text-sm shrink-0 text-info"></i>Medium</option>
+        <option value="3"><i class="ph ph-flag text-sm shrink-0 text-error"></i>High</option>
+      </select>
     {/if}
     {#if dateText}
       <button
@@ -94,10 +114,27 @@
         <i class="ph ph-receipt"></i>{task.invoices.length} invoices
       </span>
     {/if}
-    {#if showProject && project}
-      <span class="badge badge-sm badge-ghost gap-1.5 opacity-70" title={project.name} data-testid="task-project">
-        <span class="size-2 shrink-0 rounded-sm" style:background={project.color}></span><span class="max-w-[6ch] truncate">{project.name}</span>
-      </span>
+    {#if showProject}
+      <select
+        class="rich-select shrink-0"
+        value={project?.id ?? ''}
+        title={project?.name ?? 'No project'}
+        data-testid="task-project"
+        onclick={(e) => e.stopPropagation()}
+        onchange={(e) => app.updateTask(task.id, { projectId: e.currentTarget.value || null })}
+      >
+        <button class="badge badge-sm badge-ghost gap-1.5 opacity-70 hover:opacity-100 cursor-pointer">
+          {#if project}
+            <span class="size-2 shrink-0 rounded-sm" style:background={project.color}></span><span class="max-w-[6ch] truncate">{project.name}</span>
+          {:else}
+            <span class="size-2 shrink-0 rounded-sm border border-base-content/30"></span><span class="max-w-[6ch] truncate">No project</span>
+          {/if}
+        </button>
+        <option value=""><span class="size-2.5 shrink-0 rounded-sm border border-base-content/30"></span>No project</option>
+        {#each app.projects as p (p.id)}
+          <option value={p.id}><span class="size-2.5 shrink-0 rounded-sm" style:background={p.color}></span>{p.name}</option>
+        {/each}
+      </select>
     {/if}
     {#if running}
       <button class="btn btn-ghost btn-xs btn-square text-error" title="Stop timer" data-testid="task-stop" onclick={(e) => { e.stopPropagation(); app.stopTimer() }}>

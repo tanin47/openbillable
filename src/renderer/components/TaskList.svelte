@@ -3,12 +3,21 @@
   import { formatCalendarDate, formatHours, formatRate } from '../format'
   import TaskRow from './TaskRow.svelte'
   import TaskSchedule from './TaskSchedule.svelte'
+  import TaskMenu from './TaskMenu.svelte'
   let title = $state('')
   let showDone = $state(false)
   let scheduling = $state<{ taskId: string; rect: DOMRect } | null>(null)
 
   const scheduledTask = $derived(scheduling && app.tasks.find((t) => t.id === scheduling!.taskId))
   const popoverBelow = $derived(!!scheduling && window.innerHeight - scheduling.rect.bottom > 240)
+
+  let menu = $state<{ taskId: string; x: number; y: number } | null>(null)
+  const menuTask = $derived(menu && app.tasks.find((t) => t.id === menu!.taskId))
+
+  function openMenu(taskId: string, x: number, y: number) {
+    scheduling = null
+    menu = { taskId, x, y }
+  }
 
   function schedule(taskId: string, anchor: HTMLElement) {
     scheduling = scheduling?.taskId === taskId ? null : { taskId, rect: anchor.getBoundingClientRect() }
@@ -91,7 +100,7 @@
 
   <div class="flex flex-col" data-testid="open-tasks">
     {#each openTasks as task (task.id)}
-      <TaskRow {task} showProject={!project} onschedule={(anchor) => schedule(task.id, anchor)} />
+      <TaskRow {task} showProject={!project && app.view?.kind !== 'inbox'} onschedule={(anchor) => schedule(task.id, anchor)} onmenu={(x, y) => openMenu(task.id, x, y)} />
     {:else}
       <p class="py-10 text-center opacity-40">No open tasks</p>
     {/each}
@@ -104,7 +113,7 @@
     {#if showDone}
       <div class="flex flex-col" data-testid="done-tasks">
         {#each doneTasks as task (task.id)}
-          <TaskRow {task} showProject={!project} onschedule={(anchor) => schedule(task.id, anchor)} />
+          <TaskRow {task} showProject={!project && app.view?.kind !== 'inbox'} onschedule={(anchor) => schedule(task.id, anchor)} onmenu={(x, y) => openMenu(task.id, x, y)} />
         {/each}
       </div>
     {/if}
@@ -123,4 +132,10 @@
   >
     <TaskSchedule task={scheduledTask} prefix="schedule" />
   </div>
+{/if}
+
+{#if menu && menuTask}
+  {#key menu}
+    <TaskMenu task={menuTask} x={menu.x} y={menu.y} onclose={() => (menu = null)} />
+  {/key}
 {/if}
