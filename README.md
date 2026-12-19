@@ -6,9 +6,9 @@
 [![Release](https://img.shields.io/github/v/release/tanin47/opentasklog)](https://github.com/tanin47/opentasklog/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-OpenTasklog is a free, open-source, offline-first to-do list, time tracker and invoicing desktop app for consultants and freelancers. It runs on Mac, Windows and Linux.
+OpenTasklog is a free, open-source desktop app for consultants and freelancers that combines a to-do list, a time tracker and invoicing. It works offline and runs on Mac, Windows and Linux.
 
-It's all in one app: plan your work as tasks, track time on them, and turn the tracked time into invoices, without copying hours between a to-do app, a timer and a spreadsheet.
+Plan your work as tasks, track time on them, and turn the tracked hours into invoices, all in one place. No more copying hours from a to-do app and a timer into a spreadsheet.
 
 [Video]
 
