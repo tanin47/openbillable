@@ -236,3 +236,14 @@ export interface AwayPrompt {
 }
 
 export type AwayAction = 'keep' | 'discard' | 'stop'
+
+export interface NotificationPermission {
+  authorization: 'notDetermined' | 'denied' | 'authorized' | 'provisional'
+  badge: 'notSupported' | 'disabled' | 'enabled'
+  alert: 'notSupported' | 'disabled' | 'enabled'
+}
+
+export interface DockTimerStatus {
+  enabled: boolean
+  permission: NotificationPermission | null
+}

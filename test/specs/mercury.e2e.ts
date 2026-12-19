@@ -1,5 +1,5 @@
 import { $, $$, browser, expect } from '@wdio/globals'
-import { byTestId, openSettings, resetApp, waitForAnimations } from '../pageobjects/app.ts'
+import { byTestId, closeSettings, openSettings, resetApp, waitForAnimations } from '../pageobjects/app.ts'
 
 type FakeMercury = {
     requests: { method: string; url: string; authorization: string; body: Record<string, unknown> | null }[]
@@ -51,8 +51,9 @@ async function newInvoice(toName: string, toEmail: string) {
 async function saveApiKey(key: string) {
     await openSettings('invoicing')
     await byTestId('mercury-api-key').setValue(key)
-    await byTestId('settings-save').click()
-    await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+    await browser.keys('Enter')
+    await expect(byTestId('mercury-connected')).toHaveText(`Key ending in ${key.slice(-4)}`)
+    await closeSettings()
 }
 
 async function openSendDialog() {
@@ -90,8 +91,8 @@ describe('Mercury', () => {
         await expect(byTestId('settings-tab-invoicing')).toHaveElementClass('tab-active')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
-        await byTestId('settings-save').click()
-        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
+        await closeSettings()
 
         await openSettings('invoicing')
         await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
@@ -101,7 +102,7 @@ describe('Mercury', () => {
         await expect(byTestId('mercury-connected')).not.toBeExisting()
     })
 
-    it('tests the API key before and after saving it', async () => {
+    it('saves the API key as soon as it is entered and tests it', async () => {
         await openSettings('invoicing')
         await expect(byTestId('mercury-test')).toBeDisabled()
 
@@ -118,10 +119,14 @@ describe('Mercury', () => {
             }),
         )
 
+        await expect(byTestId('mercury-connected')).toHaveText('Key ending in new1')
+        await expect(byTestId('mercury-api-key')).toHaveValue('')
         await byTestId('mercury-api-key').addValue('x')
         await expect(byTestId('mercury-test-result')).not.toBeExisting()
-        await byTestId('settings-dialog').$('button=Cancel').click()
-        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await byTestId('mercury-api-key').clearValue()
+        await byTestId('mercury-sandbox').click()
+        await expect(byTestId('mercury-sandbox')).not.toBeSelected()
+        await closeSettings()
 
         await saveApiKey('secret-token:mercury_production_saved')
         await openSettings('invoicing')
@@ -188,8 +193,8 @@ describe('Mercury', () => {
         await openSettings('invoicing')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_sandbox_abcd1234')
         await byTestId('mercury-sandbox').click()
-        await byTestId('settings-save').click()
-        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await expect(byTestId('mercury-connected')).toHaveText('Key ending in 1234')
+        await closeSettings()
         await newInvoice('Acme Corp', 'billing@acme.test')
         await openSendDialog()
         await byTestId('send-confirm').click()

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { $, $$, browser, expect } from '@wdio/globals'
-import { addTask, byTestId, openDialog, openTask, resetApp, setInput, taskRow } from '../pageobjects/app.ts'
+import { addTask, byTestId, closeSettings, openSettings, openTask, resetApp, setInput, taskRow } from '../pageobjects/app.ts'
 
 type TestHooks = {
     opentasklogTest: {
@@ -221,7 +221,7 @@ describe('Attachments', () => {
         await attach(writeFile('notes.txt', content))
         await expect(attachment('notes.txt')).toBeDisplayed()
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-choose').click()
         await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
         expect(fs.readFileSync(path.join(backups, 'opentasklog-attachments', sha256(content)), 'utf8')).toBe(content)
@@ -229,14 +229,14 @@ describe('Attachments', () => {
         await browser.electron.execute((_electron, f) => {
             (globalThis as unknown as TestHooks).opentasklogTest.backup.file = f
         }, path.join(backups, backup))
-        await byTestId('settings-dialog').$('button=Cancel').click()
+        await closeSettings()
 
         fs.rmSync(path.join(STORE, sha256(content)))
         await browser.refresh()
         await openTask('Write report')
         await expect(attachment('notes.txt').$('[data-testid="attachment-size"]')).toHaveText('Missing')
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await byTestId('backup-restore-confirm-button').click()
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
@@ -258,16 +258,16 @@ describe('Attachments', () => {
         await attach(writeFile('notes.txt', content))
         await expect(attachment('notes.txt')).toBeDisplayed()
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('export-data').click()
         await expect(byTestId('export-done')).toHaveText(`Exported to ${file}`)
         const exported = JSON.parse(fs.readFileSync(file, 'utf8'))
         expect(Buffer.from(exported.attachmentFiles[sha256(content)], 'base64').toString()).toBe(content)
         expect(fs.readdirSync(dir)).not.toContain('opentasklog-attachments')
-        await byTestId('settings-dialog').$('button=Cancel').click()
+        await closeSettings()
 
         fs.rmSync(path.join(STORE, sha256(content)))
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await byTestId('backup-restore-confirm-button').click()
         await expect(byTestId('settings-dialog')).not.toBeDisplayed()
@@ -289,7 +289,7 @@ describe('Attachments', () => {
         await attach(writeFile('notes.txt', content))
         await expect(attachment('notes.txt')).toBeDisplayed()
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-choose').click()
         await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('· 1 copy'))
         expect(fs.existsSync(path.join(backups, 'openbillable-attachments'))).toBe(false)

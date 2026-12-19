@@ -11,7 +11,10 @@ import { openDatabase } from './database'
 import { migrateLegacyUserData } from './legacy'
 import { createIntegrations, memorySettingsStore, openFileSettingsStore } from './integrations'
 import { renderInvoicePdf } from './invoicePdf'
-import { createMonitor, type Handlers, type MonitorHost } from './monitor'
+import { fakeNotificationCenter, loadNotificationCenter } from './notifications'
+import { badgesAllowed } from '../shared/format'
+import type { DockTimerStatus } from '../shared/types'
+import { createMonitor, type Handlers, type MonitorHost, type NotificationHandlers } from './monitor'
 import { startSentry } from './sentry'
 import { handleSquirrelEvent, startAutoUpdater } from './updater'
 
@@ -225,6 +228,48 @@ app.whenReady().then(async () => {
     onRestored: () => monitor.reset(),
   })
 
+  const fakeNotifications = Object.assign(fakeNotificationCenter(), { settingsOpened: 0 })
+  const notificationCenter = testing ? fakeNotifications : loadNotificationCenter()
+  const getPermission = () => notificationCenter?.getSettings().catch(() => null) ?? Promise.resolve(null)
+  const dockTimerEnabled = () => settingsStore.read().dockTimer !== false
+  const dockTimerStatus = async (): Promise<DockTimerStatus> => ({ enabled: dockTimerEnabled(), permission: await getPermission() })
+  const markNotificationsExplained = () => settingsStore.write({ ...settingsStore.read(), notificationsExplained: true })
+  const requestPermission = () => notificationCenter?.requestAuthorization().catch(() => null)
+  monitor.setBadgeEnabled(dockTimerEnabled())
+
+  const notificationHandlers: NotificationHandlers = {
+    getDockTimer: dockTimerStatus,
+    async setDockTimer(enabled) {
+      settingsStore.write({ ...settingsStore.read(), dockTimer: enabled })
+      monitor.setBadgeEnabled(enabled)
+      if (enabled && (await getPermission())?.authorization === 'notDetermined') await requestPermission()
+      return dockTimerStatus()
+    },
+    async requestNotifications() {
+      markNotificationsExplained()
+      await requestPermission()
+      return dockTimerStatus()
+    },
+    async getNotificationsPrompt() {
+      if (!app.dock || !dockTimerEnabled() || settingsStore.read().notificationsExplained) return null
+      const permission = await getPermission()
+      return permission && !badgesAllowed(permission) ? permission : null
+    },
+    dismissNotifications: markNotificationsExplained,
+    async openNotificationSettings() {
+      if ((await getPermission())?.authorization === 'notDetermined') {
+        await requestPermission()
+        const permission = await getPermission()
+        if (permission && badgesAllowed(permission)) return
+      }
+      if (testing) {
+        fakeNotifications.settingsOpened++
+        return
+      }
+      await shell.openExternal('x-apple.systempreferences:com.apple.Notifications-Settings.extension')
+    },
+  }
+
   const exportInvoicePdf = async (invoiceId: string) => {
     const { invoice, items } = api.getInvoice(invoiceId)
     const pdf = await renderInvoicePdf(invoice, items)
@@ -252,6 +297,7 @@ app.whenReady().then(async () => {
     ...attachments.handlers,
     getAway: () => monitor.getAway(),
     resolveAway: monitor.resolveAway,
+    ...notificationHandlers,
     exportInvoicePdf,
   }
 
@@ -269,6 +315,8 @@ app.whenReady().then(async () => {
         api,
         monitor,
         notifications,
+        notificationCenter: fakeNotifications,
+        nativeNotificationSettings: () => loadNotificationCenter()?.getSettings() ?? null,
         pdf: testPdf,
         backup: testBackup,
         backups,
@@ -286,6 +334,9 @@ app.whenReady().then(async () => {
           fakeMercury.reset()
           db.exec('DELETE FROM attachments; DELETE FROM invoice_sends; DELETE FROM invoice_items; DELETE FROM invoices; DELETE FROM time_entries; DELETE FROM checklist_items; DELETE FROM tasks; DELETE FROM projects;')
           notifications.length = 0
+          fakeNotifications.reset()
+          fakeNotifications.settingsOpened = 0
+          monitor.setBadgeEnabled(true)
           trackedEvents.length = 0
           monitor.reset()
         },

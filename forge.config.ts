@@ -42,6 +42,19 @@ const osxNotarize = process.env.APPLE_EMAIL
   ? { appleId: process.env.APPLE_EMAIL, appleIdPassword: process.env.APPLE_APP_SPECIFIC_PASSWORD ?? '', teamId: 'S6482XAL5E' }
   : { keychainProfile: 'opentasklog-notary' };
 
+const NATIVE_NOTIFICATIONS = path.resolve('native/build/notifications.node');
+
+function buildNativeNotifications() {
+  const include = path.join(path.dirname(process.execPath), '..', 'include', 'node');
+  fs.mkdirSync(path.dirname(NATIVE_NOTIFICATIONS), { recursive: true });
+  const result = spawnSync('clang', [
+    '-fobjc-arc', '-bundle', '-undefined', 'dynamic_lookup', '-arch', 'arm64', '-arch', 'x86_64', '-mmacosx-version-min=12.0',
+    '-I', include, '-framework', 'Foundation', '-framework', 'UserNotifications',
+    '-o', NATIVE_NOTIFICATIONS, path.resolve('native/notifications.m'),
+  ], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`Building native/notifications.m failed: ${result.error ?? result.stderr}`);
+}
+
 type OsxSignOptions = NonNullable<ForgeConfig['packagerConfig']>['osxSign'];
 
 // osxSign has to be in the static config: the fuses plugin doesn't see options set in prePackage and
@@ -95,12 +108,16 @@ const config: ForgeConfig = {
   },
   rebuildConfig: {},
   hooks: {
+    generateAssets: async () => {
+      if (process.platform === 'darwin') buildNativeNotifications();
+    },
     // The MAS build (sandboxed) and the direct build (not sandboxed) are different apps, so the bundle ID and
     // entitlements follow the target platform.
     prePackage: async (forgeConfig, platform, arch) => {
       targetPlatform = platform;
       universal = arch === 'universal';
       forgeConfig.packagerConfig.appBundleId = platform === 'mas' ? MAS_BUNDLE_ID : DIRECT_BUNDLE_ID;
+      if (platform === 'darwin' || platform === 'mas') forgeConfig.packagerConfig.extraResource = [NATIVE_NOTIFICATIONS];
     },
     packageAfterPrune: async (_forgeConfig, buildPath, _electronVersion, platform, arch) => {
       const bindingPlatform = platform === 'mas' ? 'darwin' : platform;

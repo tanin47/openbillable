@@ -1,3 +1,5 @@
+import type { NotificationPermission } from './types'
+
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 6 })
 
 export function formatMoney(micros: number): string {
@@ -16,4 +18,8 @@ export function formatQuantity(quantity: number): string {
 export function formatCalendarDate(value: string): string {
   const [y, m, d] = value.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+export function badgesAllowed(permission: NotificationPermission): boolean {
+  return permission.badge === 'enabled' && (permission.authorization === 'authorized' || permission.authorization === 'provisional')
 }

@@ -16,6 +16,7 @@
   import AwayDialog from './components/AwayDialog.svelte'
   import SettingsDialog from './components/SettingsDialog.svelte'
   import SetupRequiredDialog from './components/SetupRequiredDialog.svelte'
+  import NotificationsDialog from './components/NotificationsDialog.svelte'
   import SendToMercuryDialog from './components/SendToMercuryDialog.svelte'
   import Resizer from './components/Resizer.svelte'
   import { loadFlag, loadWidth, saveFlag } from './panels'
@@ -109,6 +110,7 @@
   <AwayDialog />
   <SettingsDialog />
   <SetupRequiredDialog />
+  <NotificationsDialog />
   <SendToMercuryDialog />
   {#if app.error}
     <div class="toast toast-end">

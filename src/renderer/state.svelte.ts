@@ -8,6 +8,7 @@ import type {
   InvoiceSummary,
   MercurySendOptions,
   MercurySettingsInput,
+  NotificationPermission,
   Project,
   ProjectInput,
   ChecklistItemPatch,
@@ -130,8 +131,9 @@ class AppState {
   away = $state<AwayPrompt | null>(null)
   integrations = $state<IntegrationSettings | null>(null)
   settingsOpen = $state(false)
-  settingsTab = $state<'backup' | 'invoicing' | 'appearance'>('backup')
+  settingsTab = $state<'general' | 'backup' | 'invoicing' | 'appearance'>(window.opentasklog.platform === 'darwin' ? 'general' : 'backup')
   setupRequired = $state<InvoiceProvider | null>(null)
+  explainNotifications = $state<NotificationPermission | null>(null)
   sendingInvoice = $state<{ invoiceId: string; provider: InvoiceProvider } | null>(null)
   history = $state<Location[]>([])
   historyIndex = $state(-1)
@@ -416,8 +418,19 @@ class AppState {
     return this.mutate(() => api.deleteChecklistItem(id))
   }
 
-  startTimer(taskId: string) {
-    return this.mutate(() => api.startTimer(taskId))
+  async startTimer(taskId: string) {
+    const id = await this.mutate(() => api.startTimer(taskId))
+    if (id) this.explainNotifications = await api.getNotificationsPrompt()
+    return id
+  }
+
+  dismissNotifications() {
+    this.explainNotifications = null
+    return this.mutate(() => api.dismissNotifications())
+  }
+
+  openNotificationSettings() {
+    return this.mutate(() => api.openNotificationSettings())
   }
 
   stopTimer() {

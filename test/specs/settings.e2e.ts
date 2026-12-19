@@ -1,16 +1,18 @@
 import { expect } from '@wdio/globals'
-import { byTestId, openDialog, openSettings, resetApp } from '../pageobjects/app.ts'
-
-async function closeSettings() {
-    await byTestId('settings-dialog').$('button=Cancel').click()
-    await expect(byTestId('settings-dialog')).not.toBeDisplayed()
-}
+import { byTestId, closeSettings, openDialog, openSettings, resetApp } from '../pageobjects/app.ts'
 
 describe('Settings', () => {
     beforeEach(resetApp)
 
     it('shows Backup and Invoicing in tabs', async () => {
         await openDialog('open-settings', 'settings-dialog')
+        if (process.platform === 'darwin') {
+            await expect(byTestId('settings-tab-general')).toHaveElementClass('tab-active')
+            await expect(byTestId('general-box')).toBeDisplayed()
+            await byTestId('settings-tab-backup').click()
+        } else {
+            await expect(byTestId('settings-tab-general')).not.toBeExisting()
+        }
         await expect(byTestId('settings-tab-backup')).toHaveElementClass('tab-active')
         await expect(byTestId('backup-box')).toBeDisplayed()
         await expect(byTestId('invoicing-box')).not.toBeExisting()
