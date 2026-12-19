@@ -7,6 +7,8 @@ import { createMercury } from './mercury'
 export interface StoredSettings {
   mercury?: { apiKey?: string; sandbox?: boolean; accountId?: string }
   backup?: { folder: string; bookmark?: string }
+  notificationsExplained?: boolean
+  dockTimer?: boolean
 }
 
 export interface SettingsStore {

@@ -1,4 +1,4 @@
-import { $, $$, browser } from '@wdio/globals'
+import { $, $$, browser, expect } from '@wdio/globals'
 
 export const byTestId = (id: string) => $(`[data-testid="${id}"]`)
 
@@ -33,7 +33,12 @@ export async function openDialog(triggerTestId: string, dialogTestId: string) {
     await waitForAnimations()
 }
 
-export async function openSettings(tab: 'backup' | 'invoicing' | 'appearance') {
+export async function closeSettings() {
+    await byTestId('settings-close').click()
+    await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+}
+
+export async function openSettings(tab: 'general' | 'backup' | 'invoicing' | 'appearance') {
     await openDialog('open-settings', 'settings-dialog')
     await byTestId(`settings-tab-${tab}`).click()
     await expect(byTestId(`settings-tab-${tab}`)).toHaveElementClass('tab-active')

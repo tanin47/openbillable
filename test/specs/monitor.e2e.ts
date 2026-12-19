@@ -1,5 +1,5 @@
 import { browser, expect } from '@wdio/globals'
-import { addTask, byTestId, resetApp, taskRow, waitForAnimations } from '../pageobjects/app.ts'
+import { addTask, byTestId, openSettings, resetApp, taskRow, waitForAnimations } from '../pageobjects/app.ts'
 
 const MINUTE = 60 * 1000
 
@@ -184,3 +184,147 @@ describe('Dock badge', () => {
     })
 })
 
+
+type Permission = { authorization: string; badge: string; alert: string }
+
+type NotificationHooks = {
+    opentasklogTest: {
+        notificationCenter: { permission: Permission; requests: number; settingsOpened: number }
+        nativeNotificationSettings(): Promise<Permission> | null
+    }
+}
+
+const setPermission = (authorization: string, badge: string) =>
+    browser.electron.execute((_electron, a, b) => {
+        ;(globalThis as unknown as NotificationHooks).opentasklogTest.notificationCenter.permission = { authorization: a, badge: b, alert: b }
+    }, authorization, badge)
+
+const notificationCenter = () =>
+    browser.electron.execute(() => {
+        const { requests, settingsOpened, permission } = (globalThis as unknown as NotificationHooks).opentasklogTest.notificationCenter
+        return { requests, settingsOpened, permission }
+    })
+
+const dockBadge = () => browser.electron.execute((electron) => electron.app.dock?.getBadge() ?? '')
+
+async function startTimerOn(title: string) {
+    await addTask(title)
+    await taskRow(title).$('[data-testid="task-start"]').click()
+    await expect(byTestId('running-task')).toHaveText(title)
+}
+
+async function expectNoPrompt() {
+    await browser.pause(300)
+    await expect(byTestId('notifications-dialog')).not.toBeDisplayed()
+}
+
+describe('Notification permission', () => {
+    beforeEach(async function () {
+        if (process.platform !== 'darwin') pending('The Dock only exists on macOS')
+        await resetApp()
+    })
+
+    it('explains how to turn notifications on when macOS has not asked yet', async () => {
+        await setPermission('notDetermined', 'notSupported')
+
+        await startTimerOn('First timer')
+        await expect(byTestId('notifications-dialog')).toBeDisplayed()
+        await expect(byTestId('notifications-instructions')).toHaveText(expect.stringContaining('turn on Allow notifications and Badge application icon'))
+
+        await byTestId('notifications-open-settings').click()
+        await expect(byTestId('notifications-dialog')).not.toBeDisplayed()
+        await browser.waitUntil(async () => (await notificationCenter()).requests === 1)
+        expect((await notificationCenter()).settingsOpened).toBe(0)
+
+        await byTestId('stop-running').click()
+        await setPermission('notDetermined', 'notSupported')
+        await startTimerOn('Second timer')
+        await expectNoPrompt()
+    })
+
+    it('explains how to turn notifications back on when they are off', async () => {
+        await setPermission('denied', 'disabled')
+
+        await startTimerOn('Denied timer')
+        await expect(byTestId('notifications-instructions')).toHaveText(expect.stringContaining('turn on Allow notifications and Badge application icon'))
+
+        await byTestId('notifications-open-settings').click()
+        await expect(byTestId('notifications-dialog')).not.toBeDisplayed()
+        expect((await notificationCenter()).settingsOpened).toBe(1)
+    })
+
+    it('does not ask when badges are already allowed', async () => {
+        await startTimerOn('Allowed timer')
+        await expectNoPrompt()
+    })
+
+    it('does not ask again after skipping', async () => {
+        await setPermission('notDetermined', 'notSupported')
+
+        await startTimerOn('First timer')
+        await byTestId('notifications-skip').click()
+        await expect(byTestId('notifications-dialog')).not.toBeDisplayed()
+        expect((await notificationCenter()).requests).toBe(0)
+
+        await byTestId('stop-running').click()
+        await startTimerOn('Second timer')
+        await expectNoPrompt()
+    })
+
+    it('shows the permission in Settings and offers to open the notification settings', async () => {
+        await openSettings('general')
+        await expect(byTestId('dock-timer-toggle')).toBeSelected()
+        await expect(byTestId('notification-permission')).toHaveAttribute('data-state', 'allowed')
+
+        await setPermission('authorized', 'disabled')
+        await browser.execute(() => window.dispatchEvent(new Event('focus')))
+        await expect(byTestId('notification-permission')).toHaveAttribute('data-state', 'notAllowed')
+        await expect(byTestId('general-box')).toHaveText(expect.stringContaining('turn on Badge application icon'))
+
+        await byTestId('notification-permission-open-settings').click()
+        expect((await notificationCenter()).settingsOpened).toBe(1)
+    })
+
+    it('asks for permission from Settings', async () => {
+        await setPermission('notDetermined', 'notSupported')
+        await openSettings('general')
+        await expect(byTestId('notification-permission')).toHaveAttribute('data-state', 'notAllowed')
+
+        await byTestId('notification-permission-allow').click()
+        await expect(byTestId('notification-permission')).toHaveAttribute('data-state', 'allowed')
+        expect((await notificationCenter()).requests).toBe(1)
+    })
+
+    it('hides the timer on the Dock when turned off', async () => {
+        await startTimerOn('Dock timer')
+        await browser.waitUntil(async () => (await dockBadge()) !== '')
+
+        await openSettings('general')
+        await byTestId('dock-timer-toggle').click()
+        await expect(byTestId('dock-timer-toggle')).not.toBeSelected()
+        await expect(byTestId('notification-permission')).not.toBeExisting()
+        expect(await dockBadge()).toBe('')
+
+        await byTestId('dock-timer-toggle').click()
+        await expect(byTestId('notification-permission')).toHaveAttribute('data-state', 'allowed')
+        await browser.waitUntil(async () => (await dockBadge()) !== '')
+    })
+
+    it('does not ask on timer start when the Dock timer is off', async () => {
+        await setPermission('notDetermined', 'notSupported')
+        await openSettings('general')
+        await byTestId('dock-timer-toggle').click()
+        await expect(byTestId('dock-timer-toggle')).not.toBeSelected()
+        expect((await notificationCenter()).requests).toBe(0)
+        await byTestId('settings-close').click()
+
+        await startTimerOn('Quiet timer')
+        await expectNoPrompt()
+    })
+
+    it('reads the real permission from macOS', async () => {
+        const permission = await browser.electron.execute(() => (globalThis as unknown as NotificationHooks).opentasklogTest.nativeNotificationSettings())
+        expect(['notDetermined', 'denied', 'authorized', 'provisional']).toContain(permission?.authorization)
+        expect(['notSupported', 'disabled', 'enabled']).toContain(permission?.badge)
+    })
+})

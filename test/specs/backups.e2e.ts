@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
-import { addTask, byTestId, openDialog, openTask, resetApp, taskRow } from '../pageobjects/app.ts'
+import { addTask, byTestId, closeSettings, openSettings, openTask, resetApp, taskRow } from '../pageobjects/app.ts'
 
 const SCHEMA_VERSION = fs.readdirSync(path.resolve('src/main/migrations')).filter((f) => f.endsWith('.sql')).length
 
@@ -16,7 +16,7 @@ const setExportPath = (file: string) =>
 
 async function importFile(file: string) {
     await setBackupPaths('', file)
-    await openDialog('open-settings', 'settings-dialog')
+    await openSettings('backup')
     await byTestId('backup-restore').click()
     await byTestId('backup-restore-confirm-button').click()
     await expect(byTestId('settings-dialog')).not.toBeDisplayed()
@@ -47,14 +47,9 @@ const backupsIn = (dir: string) =>
         .sort((a, b) => a.slice(a.indexOf('-backup-')).localeCompare(b.slice(b.indexOf('-backup-'))))
 
 async function chooseFolder() {
-    await openDialog('open-settings', 'settings-dialog')
+    await openSettings('backup')
     await byTestId('backup-choose').click()
     await expect(byTestId('backup-last')).toHaveText(expect.stringContaining('Last backup Today at'))
-}
-
-async function closeSettings() {
-    await byTestId('settings-dialog').$('button=Cancel').click()
-    await expect(byTestId('settings-dialog')).not.toBeDisplayed()
 }
 
 describe('Backups', () => {
@@ -71,7 +66,7 @@ describe('Backups', () => {
 
     it('backs up to the chosen folder right away', async () => {
         await addTask('Write report')
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await expect(byTestId('settings-dialog')).toHaveText(expect.stringContaining('every 30 minutes'))
         await expect(byTestId('backup-folder')).not.toBeExisting()
         await expect(byTestId('backup-now')).not.toBeExisting()
@@ -128,7 +123,7 @@ describe('Backups', () => {
         const [backup] = backupsIn(dir)
         await setBackupPaths(dir, path.join(dir, backup))
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await expect(byTestId('backup-restore-confirm')).toHaveText(expect.stringContaining('Replace all your data with the data from Today at'))
         await expect(byTestId('backup-restore-confirm')).toHaveText(expect.stringContaining(backup))
@@ -156,7 +151,7 @@ describe('Backups', () => {
         await addTask('Before the export')
         const file = path.join(dir, 'export.json')
         await setExportPath(file)
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('export-data').click()
         await expect(byTestId('export-done')).toHaveText(`Exported to ${file}`)
         await closeSettings()
@@ -172,7 +167,7 @@ describe('Backups', () => {
         fs.writeFileSync(file, JSON.stringify({ format: 'opentasklog', schemaVersion: SCHEMA_VERSION + 1, exportedAt: new Date().toISOString(), tables: {} }))
         await setBackupPaths(dir, file)
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await expect(byTestId('backup-error')).toHaveText('This backup was made by a newer version of OpenTasklog. Update the app to restore it.')
     })
@@ -185,7 +180,7 @@ describe('Backups', () => {
         )
         await setBackupPaths(dir, file)
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await expect(byTestId('backup-error')).toHaveText('bad.json isn\'t a valid OpenTasklog backup: there\'s no column "color" in "tasks"')
         await expect(byTestId('backup-restore-confirm')).not.toBeExisting()
@@ -196,7 +191,7 @@ describe('Backups', () => {
         fs.writeFileSync(file, 'not a database')
         await setBackupPaths(dir, file)
 
-        await openDialog('open-settings', 'settings-dialog')
+        await openSettings('backup')
         await byTestId('backup-restore').click()
         await expect(byTestId('backup-error')).toHaveText("notes.sqlite isn't an OpenTasklog backup")
         await expect(byTestId('backup-restore-confirm')).not.toBeExisting()

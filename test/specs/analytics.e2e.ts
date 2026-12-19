@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { browser, expect } from '@wdio/globals'
-import { addProject, addTask, byTestId, openDialog, openSettings, resetApp, taskRow } from '../pageobjects/app.ts'
+import { addProject, addTask, byTestId, closeSettings, openDialog, openSettings, resetApp, taskRow } from '../pageobjects/app.ts'
 
 type TrackedEvent = { event: string; props?: Record<string, string | number | boolean> }
 type TestHooks = {
@@ -81,8 +81,9 @@ describe('Analytics', () => {
     it('tracks sending invoices to Mercury, and failures', async () => {
         await openSettings('invoicing')
         await byTestId('mercury-api-key').setValue('secret-token:mercury_production_wxyz9876')
-        await byTestId('settings-save').click()
-        await expect(byTestId('settings-dialog')).not.toBeDisplayed()
+        await browser.keys('Enter')
+        await expect(byTestId('mercury-connected')).toHaveText('Key ending in 9876')
+        await closeSettings()
         await expectEvent('integration_saved', { provider: 'mercury', sandbox: false })
 
         await byTestId('nav-invoices').click()

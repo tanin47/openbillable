@@ -6,6 +6,14 @@
   import { COMING_SOON_PROVIDERS } from '../providers'
   import { app, errorMessage } from '../state.svelte'
   import { applyTheme, loadTheme, THEMES, type Theme } from '../theme'
+  import GeneralSettings from './GeneralSettings.svelte'
+
+  const tabs = [
+    ...(window.opentasklog.platform === 'darwin' ? [{ id: 'general', name: 'General', icon: 'ph-gear-six' }] : []),
+    { id: 'backup', name: 'Backup', icon: 'ph-cloud-arrow-up' },
+    { id: 'invoicing', name: 'Invoicing', icon: 'ph-receipt' },
+    { id: 'appearance', name: 'Appearance', icon: 'ph-palette' },
+  ] as const
 
   let dialog: HTMLDialogElement
   let apiKey = $state('')
@@ -44,10 +52,15 @@
     })
   })
 
-  async function save(e: SubmitEvent) {
+  function submit(e: SubmitEvent) {
     e.preventDefault()
-    await app.saveMercurySettings({ sandbox, ...(apiKey.trim() && { apiKey }) })
-    close()
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+
+  async function saveMercury() {
+    const key = apiKey.trim()
+    await app.saveMercurySettings({ sandbox, ...(key && { apiKey: key }) })
+    if (key && apiKey.trim() === key) apiKey = ''
   }
 
   async function testKey() {
@@ -153,11 +166,16 @@
 </script>
 
 <dialog class="modal" bind:this={dialog} onclose={onClose}>
-  <form class="modal-box bg-base-200 max-w-lg flex flex-col gap-4" onsubmit={save} data-testid="settings-dialog">
-    <h3 class="font-semibold text-base">Settings</h3>
+  <form class="modal-box bg-base-200 max-w-lg flex flex-col gap-4" onsubmit={submit} data-testid="settings-dialog">
+    <div class="flex items-center justify-between">
+      <h3 class="font-semibold text-base">Settings</h3>
+      <button type="button" class="btn btn-ghost btn-sm btn-square -mr-2" title="Close" data-testid="settings-close" onclick={close}>
+        <i class="ph ph-x text-base"></i>
+      </button>
+    </div>
 
-    <div class="tabs tabs-border -mt-2">
-      {#each [{ id: 'backup', name: 'Backup', icon: 'ph-cloud-arrow-up' }, { id: 'invoicing', name: 'Invoicing', icon: 'ph-receipt' }, { id: 'appearance', name: 'Appearance', icon: 'ph-palette' }] as const as tab (tab.id)}
+    <div class="tabs tabs-border -mt-2 -ml-3">
+      {#each tabs as tab (tab.id)}
         <button
           type="button"
           class={['tab gap-2', app.settingsTab === tab.id && 'tab-active']}
@@ -169,7 +187,12 @@
       {/each}
     </div>
 
-    {#if app.settingsTab === 'backup'}
+    {#if app.settingsTab === 'general'}
+      {#if app.settingsOpen}
+        <GeneralSettings />
+      {/if}
+
+    {:else if app.settingsTab === 'backup'}
       <section class="flex flex-col gap-2" data-testid="backup-box">
         <p class="text-xs opacity-60">
           Choose a folder that Google Drive, Dropbox, OneDrive, iCloud Drive or another service syncs, so your backups are stored in the
@@ -303,6 +326,7 @@
                 class="input input-sm w-full"
                 bind:value={apiKey}
                 oninput={() => (testResult = null)}
+                onchange={saveMercury}
                 placeholder={mercury?.configured ? 'Enter a new key to replace the saved one' : 'secret-token:mercury_production_…'}
                 autocomplete="off"
                 data-testid="mercury-api-key"
@@ -310,7 +334,7 @@
             </label>
             <div class="flex items-center gap-2">
               <label class="flex items-center gap-2 text-xs opacity-80">
-                <input type="checkbox" class="checkbox checkbox-xs" bind:checked={sandbox} onchange={() => (testResult = null)} data-testid="mercury-sandbox" />
+                <input type="checkbox" class="checkbox checkbox-xs" bind:checked={sandbox} onchange={() => ((testResult = null), saveMercury())} data-testid="mercury-sandbox" />
                 Sandbox key
               </label>
               <button
@@ -368,10 +392,6 @@
       </section>
     {/if}
 
-    <div class="modal-action mt-0">
-      <button type="button" class="btn btn-sm btn-ghost" onclick={close}>Cancel</button>
-      <button type="submit" class="btn btn-sm btn-neutral" data-testid="settings-save">Save</button>
-    </div>
   </form>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>

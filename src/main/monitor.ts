@@ -1,4 +1,4 @@
-import type { AwayAction, AwayPrompt, AwayReason } from '../shared/types'
+import type { AwayAction, AwayPrompt, AwayReason, DockTimerStatus, NotificationPermission } from '../shared/types'
 import type { Api } from './api'
 import type { AttachmentHandlers } from './attachments'
 import type { BackupHandlers } from './backup'
@@ -31,7 +31,17 @@ export type Handlers = Omit<Api, 'recordInvoiceSend'> &
   Integrations &
   BackupHandlers &
   AttachmentHandlers &
-  Pick<Monitor, 'getAway' | 'resolveAway'> & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
+  Pick<Monitor, 'getAway' | 'resolveAway'> &
+  NotificationHandlers & { exportInvoicePdf(invoiceId: string): Promise<string | null> }
+
+export interface NotificationHandlers {
+  getDockTimer(): Promise<DockTimerStatus>
+  setDockTimer(enabled: boolean): Promise<DockTimerStatus>
+  requestNotifications(): Promise<DockTimerStatus>
+  getNotificationsPrompt(): Promise<NotificationPermission | null>
+  dismissNotifications(): void
+  openNotificationSettings(): Promise<void>
+}
 
 export function createMonitor(api: Api, host: MonitorHost) {
   let away: { entryId: string; since: number; reason: AwayReason } | null = null
@@ -39,13 +49,19 @@ export function createMonitor(api: Api, host: MonitorHost) {
   let reminded: { entryId: string; count: number } | null = null
   let runningStartedAt: number | null = null
   let badge = ''
+  let badgeEnabled = true
 
   const monitor = {
     updateBadge(now: number = Date.now()) {
-      const text = runningStartedAt === null ? '' : formatBadge(now - runningStartedAt)
+      const text = !badgeEnabled || runningStartedAt === null ? '' : formatBadge(now - runningStartedAt)
       if (text === badge) return
       badge = text
       host.setBadge(text)
+    },
+
+    setBadgeEnabled(enabled: boolean) {
+      badgeEnabled = enabled
+      monitor.updateBadge()
     },
 
     tick(now: number = Date.now()) {
